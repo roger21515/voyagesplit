@@ -63,6 +63,40 @@
       font-size: 16px !important;
     }
 
+    /* Fix iOS Safari native pill overflow & height mismatch on date inputs and selects */
+    input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: flex;
+      align-items: center;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      background-clip: padding-box;
+    }
+    input[type="date"]::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
+    }
+    #daily-settlement-date-input {
+      justify-content: center;
+    }
+    #daily-settlement-date-input::-webkit-date-and-time-value {
+      text-align: center;
+    }
+
+    select {
+      -webkit-appearance: none;
+      appearance: none;
+      box-sizing: border-box;
+      padding-right: 2.25rem !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.75rem center;
+      background-size: 1rem 1rem;
+    }
+
     /* Hide scrollbars cleanly on horizontal chip rails */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
@@ -413,7 +447,7 @@
               id="daily-settlement-date-input"
               type="date"
               onchange="setDailySettlementDate(this.value)"
-              class="flex-1 min-h-[40px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-center font-semibold"
+              class="flex-1 min-w-0 h-[40px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-center font-semibold"
             />
             <button
               type="button"
@@ -872,7 +906,7 @@
         <!-- Amount & Currency -->
         <div class="space-y-2">
           <div class="grid grid-cols-5 gap-2.5">
-            <label class="col-span-3 block">
+            <label class="col-span-3 block min-w-0">
               <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Amount</span>
               <input
                 id="expense-amount"
@@ -882,15 +916,15 @@
                 min="0"
                 placeholder="0.00"
                 oninput="updateExpenseLiveMath()"
-                class="mt-1 w-full min-h-[48px] px-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold tabular-nums"
+                class="mt-1 w-full h-[48px] px-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-bold tabular-nums"
               />
             </label>
-            <label class="col-span-2 block">
+            <label class="col-span-2 block min-w-0">
               <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Currency</span>
               <select
                 id="expense-currency"
                 onchange="updateExpenseLiveMath()"
-                class="mt-1 w-full min-h-[48px] px-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold"
+                class="mt-1 w-full min-w-0 h-[48px] px-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-bold"
               >
                 <option value="USD">USD ($)</option>
                 <option value="NTD">NTD (NT$)</option>
@@ -903,35 +937,29 @@
             </label>
           </div>
 
-          <!-- Live Conversion + Quick Tax/Tip -->
-          <div class="flex items-center justify-between gap-2 flex-wrap">
+          <!-- Live Base Currency Conversion Preview -->
+          <div class="flex items-center justify-between gap-2">
             <span id="expense-base-preview" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
               ≈ $0.00 USD (CSP rate)
             </span>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="applyTaxTip(8)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:border-emerald-500">+8%</button>
-              <button type="button" onclick="applyTaxTip(10)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:border-emerald-500">+10%</button>
-              <button type="button" onclick="applyTaxTip(15)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:border-emerald-500">+15%</button>
-              <button type="button" onclick="applyTaxTip(20)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:border-emerald-500">+20%</button>
-            </div>
           </div>
         </div>
 
         <!-- Date & Paid By -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <label class="block">
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block min-w-0">
             <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Date</span>
             <input
               id="expense-date"
               type="date"
-              class="mt-1 w-full min-h-[46px] px-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium"
+              class="mt-1 w-full max-w-full min-w-0 h-[46px] px-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium overflow-hidden"
             />
           </label>
-          <label class="block">
+          <label class="block min-w-0">
             <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Paid By</span>
             <select
               id="expense-paid-by"
-              class="mt-1 w-full min-h-[46px] px-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold"
+              class="mt-1 w-full max-w-full min-w-0 h-[46px] px-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-semibold truncate"
             ></select>
           </label>
         </div>
@@ -3017,20 +3045,6 @@
     function selectModalCategory(catId) {
       modalCategory = catId;
       renderCategoryPicker();
-    }
-
-    function applyTaxTip(pct) {
-      const amtInput = document.getElementById('expense-amount');
-      const curr = document.getElementById('expense-currency').value;
-      const val = parseFloat(amtInput.value);
-      if (!(val > 0)) {
-        showToast('Enter an amount first');
-        return;
-      }
-      const next = roundForCurrency(val * (1 + pct / 100), curr);
-      amtInput.value = next;
-      updateExpenseLiveMath();
-      showToast('Added +' + pct + '% tax/tip → ' + formatMoney(next, curr, false));
     }
 
     function setSplitMode(mode) {
