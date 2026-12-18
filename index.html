@@ -1,0 +1,3313 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <!-- iOS Safari viewport with notch/home-bar safe-area support -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VoyageSplit" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>VoyageSplit — Multi-Currency Travel Expense Splitter</title>
+
+  <!-- Inline SVG Favicon & Apple Touch Icon (no external image or base64 needed) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2310b981'/%3E%3Cpath d='M48 16L14 30l13 5 5 13 16-32z' fill='none' stroke='white' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2310b981'/%3E%3Cpath d='M132 48L44 84l34 14 14 34 40-84z' fill='none' stroke='white' stroke-width='11' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Configure class-based dark mode and Inter typography
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Minimal essential polish for iOS Safari, safe areas, and modal transitions */
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Prevent iOS Safari from auto-zooming on inputs smaller than 16px */
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+
+    /* Notch & Home Indicator safe-area helpers */
+    .safe-top {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .main-safe-bottom {
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+
+    /* Prevent background scroll when a bottom-sheet modal is open */
+    body.modal-open {
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Tabular numbers for aligned financial amounts */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Smooth bottom-sheet entrance animation */
+    @keyframes sheetSlideUp {
+      from {
+        transform: translateY(28px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+    .animate-sheet {
+      animation: sheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade {
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    /* Subtle scrollbar hiding for horizontal filter strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen overflow-x-hidden antialiased selection:bg-emerald-500/30">
+
+  <!-- ===================================================================== -->
+  <!-- STICKY APP HEADER                                                     -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 safe-top">
+    <div class="max-w-lg mx-auto px-4 pb-3 flex items-center justify-between gap-2.5">
+      <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/25 shrink-0">
+          <i data-lucide="plane" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <!-- Trip Selector Trigger -->
+          <button type="button" onclick="openTripsModal()" class="flex items-center gap-1.5 text-left max-w-full group min-h-[28px]">
+            <h1 id="header-trip-name" class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">VoyageSplit</h1>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-hover:text-emerald-500 shrink-0 transition"></i>
+          </button>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
+            <span id="header-trip-meta" class="truncate">Loading trip…</span>
+            <span id="header-save-status" class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Saved
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Header Actions: Base Currency Badge & Theme Toggle -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="openRatesModal()" id="header-base-badge" class="min-h-[40px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-500/50 transition flex items-center gap-1" title="Exchange Rates & Base Currency">
+          <span>USD</span>
+          <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-emerald-500"></i>
+        </button>
+        <button type="button" onclick="toggleTheme()" aria-label="Toggle dark/light mode" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-emerald-500/50 transition">
+          <i id="theme-icon" data-lucide="sun" class="w-4.5 h-4.5"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT AREA                                                     -->
+  <!-- ===================================================================== -->
+  <main class="max-w-lg mx-auto px-4 pt-4 main-safe-bottom space-y-4">
+
+    <!-- ======================= TAB 1: EXPENSES =========================== -->
+    <section id="view-expenses" class="space-y-4">
+      <!-- Trip Summary Hero Card -->
+      <div id="expenses-hero" class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/80 text-white p-5 shadow-xl shadow-slate-900/10 dark:shadow-black/30 border border-slate-800/80 relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none"></div>
+        <div class="absolute -left-8 -bottom-10 w-36 h-36 rounded-full bg-indigo-500/15 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p id="hero-subtitle" class="text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">Total Trip Spend</p>
+              <p id="hero-total-spend" class="text-3xl font-extrabold tracking-tight tabular-nums mt-0.5">$0.00</p>
+              <p id="hero-expense-count" class="text-xs text-slate-300/80 mt-0.5">0 expenses</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-300/80">Your Balance</p>
+              <p id="hero-my-balance" class="text-xl font-extrabold tabular-nums mt-0.5 text-emerald-400">$0.00</p>
+              <p id="hero-my-label" class="text-[11px] text-slate-300/80 mt-0.5">Settled up</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" onclick="openExpenseModal()" class="flex-1 min-h-[46px] px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition">
+              <i data-lucide="plus-circle" class="w-4.5 h-4.5"></i>
+              Add Expense
+            </button>
+            <button type="button" onclick="openTripsModal()" class="min-h-[46px] px-4 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-[0.98] text-white font-semibold text-sm border border-white/10 flex items-center justify-center gap-1.5 transition shrink-0">
+              <i data-lucide="map" class="w-4 h-4"></i>
+              <span>Trips</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Category Filter Row -->
+      <div class="space-y-2.5">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="expense-search" type="search" oninput="renderExpensesView()" placeholder="Search expenses, payer, or city…" class="w-full min-h-[44px] pl-10 pr-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition" />
+        </div>
+        <div id="expense-cat-filter" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <!-- Expense Ledger List -->
+      <div id="expenses-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ======================= TAB 2: CALENDAR =========================== -->
+    <section id="view-calendar" class="hidden space-y-4">
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <!-- Month Header -->
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="shiftCalendarMonth(-1)" aria-label="Previous month" class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 transition">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <div class="text-center">
+            <h2 id="cal-month-label" class="text-base font-extrabold text-slate-900 dark:text-white">December 2026</h2>
+            <p id="cal-month-total" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">$0.00 spent this month</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="jumpCalendarToToday()" class="min-h-[44px] px-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 transition">Today</button>
+            <button type="button" onclick="shiftCalendarMonth(1)" aria-label="Next month" class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 transition">
+              <i data-lucide="chevron-right" class="w-5 h-5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Weekday Labels -->
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400 pt-1">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+
+        <!-- Day Cells -->
+        <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+      </div>
+
+      <!-- Selected Day Breakdown -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Selected Day</p>
+            <h3 id="cal-selected-date-label" class="text-base font-extrabold text-slate-900 dark:text-white">Today</h3>
+          </div>
+          <button type="button" onclick="openExpenseModalForSelectedDate()" class="min-h-[44px] px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Add on Day
+          </button>
+        </div>
+        <div id="cal-day-total-bar" class="flex items-center justify-between text-xs bg-slate-100 dark:bg-slate-800/80 rounded-2xl px-3.5 py-2.5 font-semibold text-slate-600 dark:text-slate-300"></div>
+        <div id="cal-day-expenses" class="space-y-2"></div>
+      </div>
+
+      <!-- End-of-Day Settlement inside Calendar -->
+      <div id="cal-day-settlement-card" class="rounded-3xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-500/30 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <i data-lucide="moon-star" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">End-of-Day Settlement</h3>
+              <p id="cal-settlement-sub" class="text-[11px] text-slate-500 dark:text-slate-400">Requests just for this day</p>
+            </div>
+          </div>
+          <button type="button" id="cal-copy-day-btn" onclick="copyDailySettlementSummary(selectedCalendarDate)" class="min-h-[38px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition shrink-0">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            Copy All
+          </button>
+        </div>
+        <div id="cal-day-settlement" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ======================= TAB 3: BALANCES =========================== -->
+    <section id="view-balances" class="hidden space-y-4">
+      <!-- Today's Settlement Card (End-of-Day Requests) -->
+      <div class="rounded-3xl bg-gradient-to-br from-indigo-600/10 via-white to-emerald-500/10 dark:from-indigo-950/50 dark:via-slate-900 dark:to-emerald-950/30 border border-indigo-200/80 dark:border-indigo-500/30 p-4 shadow-sm space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/25 shrink-0">
+              <i data-lucide="moon-star" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Today's Settlement</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Request money daily before sleep</p>
+            </div>
+          </div>
+          <button type="button" id="daily-copy-all-btn" onclick="copyDailySettlementSummary(dailySettlementDate)" class="min-h-[40px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            Copy All
+          </button>
+        </div>
+
+        <!-- Daily Date Switcher -->
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="shiftDailySettlementDate(-1)" aria-label="Previous day" class="w-11 h-11 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
+            <i data-lucide="chevron-left" class="w-4.5 h-4.5"></i>
+          </button>
+          <input id="daily-date-input" type="date" onchange="setDailySettlementDate(this.value)" class="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="button" onclick="shiftDailySettlementDate(1)" aria-label="Next day" class="w-11 h-11 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
+            <i data-lucide="chevron-right" class="w-4.5 h-4.5"></i>
+          </button>
+          <button type="button" onclick="setDailySettlementDate(todayISO())" class="min-h-[44px] px-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-bold shrink-0">Today</button>
+        </div>
+
+        <button type="button" id="daily-jump-latest-btn" onclick="jumpDailyToLatestExpense()" class="hidden w-full min-h-[38px] px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5"></button>
+
+        <div id="daily-settlement-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Smart Settle Up (Overall Trip) -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <i data-lucide="sparkles" class="w-4.5 h-4.5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Smart Settle Up</h2>
+              <p id="overall-settle-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Minimum transfers to clear all balances</p>
+            </div>
+          </div>
+          <button type="button" onclick="copyOverallSettlementSummary()" class="min-h-[38px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 shrink-0 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            Copy
+          </button>
+        </div>
+        <div id="overall-settlement-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Net Balances Breakdown -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Net Balances</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Total paid minus share in base currency</p>
+          </div>
+          <span id="balances-base-pill" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">USD</span>
+        </div>
+        <div id="net-balances-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Recorded Settlements History -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Settlement History</h2>
+          <span id="settlement-history-count" class="text-xs font-semibold text-slate-400">0</span>
+        </div>
+        <div id="settlement-history-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ======================= TAB 4: SETTINGS =========================== -->
+    <section id="view-settings" class="hidden space-y-4">
+      <!-- Device Save & Data Safety Card -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-emerald-500/30 p-4 shadow-sm space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Device Save & Data Safety</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Dual-write localStorage + IndexedDB</p>
+            </div>
+          </div>
+          <span id="safety-mode-badge" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">Safari Tab</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-2.5">
+            <p class="text-[10px] uppercase font-bold text-slate-400">localStorage</p>
+            <p id="safety-ls-status" class="font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">Active</p>
+          </div>
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-2.5">
+            <p class="text-[10px] uppercase font-bold text-slate-400">IndexedDB Mirror</p>
+            <p id="safety-idb-status" class="font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">Syncing…</p>
+          </div>
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-2.5">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Last Saved</p>
+            <p id="safety-last-saved" class="font-semibold text-slate-700 dark:text-slate-200 mt-0.5">—</p>
+          </div>
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-2.5">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Last JSON Backup</p>
+            <p id="safety-last-backup" class="font-semibold text-slate-700 dark:text-slate-200 mt-0.5">Not yet</p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <p id="safety-persist-status" class="text-[11px] text-slate-500 dark:text-slate-400">Storage lock: Checking…</p>
+          <button type="button" id="safety-persist-btn" onclick="requestPersistentStorage()" class="min-h-[36px] px-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 shrink-0 transition">Lock Storage</button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Recovery Snapshots</span>
+            <button type="button" onclick="createManualSnapshot()" class="min-h-[32px] px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition">+ Save Snapshot</button>
+          </div>
+          <div id="snapshots-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Base Currency & Exchange Rates Card -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Exchange Rates & Base Currency</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Chase Sapphire Preferred &bull; Visa 0% FTF</p>
+            <p id="settings-rates-updated" class="hidden text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5"></p>
+          </div>
+          <button type="button" onclick="openRatesModal()" class="min-h-[40px] px-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 shrink-0 transition">Edit Rates</button>
+        </div>
+
+        <div class="flex items-center justify-between gap-3">
+          <label for="settings-base-currency" class="text-xs font-semibold text-slate-600 dark:text-slate-300">Settlement / Base Currency</label>
+          <select id="settings-base-currency" onchange="changeBaseCurrency(this.value)" class="min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="USD">USD ($)</option>
+            <option value="NTD">TWD/NTD (NT$)</option>
+            <option value="RMB">CNY/RMB (¥)</option>
+            <option value="JPY">JPY (¥)</option>
+          </select>
+        </div>
+
+        <div id="settings-rates-summary" class="grid grid-cols-3 gap-2 text-center"></div>
+      </div>
+
+      <!-- Group Members Management Card -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="settings-members-title" class="text-sm font-extrabold text-slate-900 dark:text-white">Group Members</h2>
+            <p id="settings-members-sub" class="text-[11px] text-slate-400">Add, edit, or manage travelers</p>
+          </div>
+          <button type="button" onclick="openMemberModal(null)" class="min-h-[40px] px-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 flex items-center gap-1 shrink-0 transition">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+            Add
+          </button>
+        </div>
+        <div id="settings-members-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Backup & Share JSON Card -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Backup & Share (JSON)</h2>
+          <p class="text-[11px] text-slate-400">Export or restore your entire multi-city ledger</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="copyJsonBackup()" class="min-h-[44px] px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            Copy JSON
+          </button>
+          <button type="button" onclick="downloadJsonBackup()" class="min-h-[44px] px-3 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Download .json
+          </button>
+        </div>
+        <textarea id="import-json-textarea" rows="3" placeholder="Paste exported JSON backup here to restore…" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="importJsonFromText()" class="min-h-[44px] px-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            Import Pasted JSON
+          </button>
+          <label class="min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+            <i data-lucide="file-up" class="w-4 h-4"></i>
+            Load .json File
+            <input id="import-file-input" type="file" accept=".json,application/json" onchange="importJsonFromFile(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Reset & Trip Templates Card -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2.5">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Reset & Trip Templates</h2>
+          <p class="text-[11px] text-slate-400">An automatic recovery snapshot is saved before any reset</p>
+        </div>
+        <button type="button" onclick="confirmStartCleanTrip()" class="w-full min-h-[46px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          Start Clean Real Trip (Keep Travelers & Rates)
+        </button>
+        <button type="button" onclick="confirmResetToSample()" class="w-full min-h-[44px] px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          Reset to Sample East Asia Trips
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- FIXED BOTTOM TAB NAVIGATION                                           -->
+  <!-- ===================================================================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 safe-bottom">
+    <div class="max-w-lg mx-auto px-3 pt-1.5 grid grid-cols-4 gap-1.5">
+      <button type="button" id="nav-expenses" onclick="switchTab('expenses')" class="min-h-[52px] rounded-2xl flex flex-col items-center justify-center gap-1 transition">
+        <i data-lucide="receipt" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">Expenses</span>
+      </button>
+      <button type="button" id="nav-calendar" onclick="switchTab('calendar')" class="min-h-[52px] rounded-2xl flex flex-col items-center justify-center gap-1 transition">
+        <i data-lucide="calendar-days" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">Calendar</span>
+      </button>
+      <button type="button" id="nav-balances" onclick="switchTab('balances')" class="min-h-[52px] rounded-2xl flex flex-col items-center justify-center gap-1 transition">
+        <i data-lucide="scale" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">Balances</span>
+      </button>
+      <button type="button" id="nav-settings" onclick="switchTab('settings')" class="min-h-[52px] rounded-2xl flex flex-col items-center justify-center gap-1 transition">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: SELECT / ADD / EDIT TRIP OR CITY LEG                         -->
+  <!-- ===================================================================== -->
+  <div id="trips-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm animate-fade" onclick="if(event.target===this) closeTripsModal()">
+    <div class="w-full max-w-lg max-h-[90vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden animate-sheet">
+      <!-- Grabber bar -->
+      <div class="flex justify-center pt-2.5 sm:hidden">
+        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+      </div>
+      <!-- Header -->
+      <div class="px-5 pt-3 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Select Trip / City Leg</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Each trip has its own travelers, currency & balances</p>
+        </div>
+        <button type="button" onclick="closeTripsModal()" aria-label="Close" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="p-4 overflow-y-auto space-y-4 safe-bottom">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Your Trips & City Legs</p>
+          <div id="trips-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Add / Edit Trip Form -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i id="trip-form-icon" data-lucide="map-pin-plus" class="w-4.5 h-4.5 text-emerald-500"></i>
+              <h3 id="trip-form-heading" class="text-sm font-extrabold text-slate-900 dark:text-white">Add New Trip or City Leg</h3>
+            </div>
+            <button type="button" id="trip-form-cancel-btn" onclick="resetTripForm()" class="hidden text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">Cancel Edit</button>
+          </div>
+          <input type="hidden" id="trip-edit-id" value="" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="trip-name-input" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Trip / City Name</label>
+              <input id="trip-name-input" type="text" placeholder="e.g., Osaka, Seoul, Bangkok…" class="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label for="trip-currency-select" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Local Currency</label>
+              <select id="trip-currency-select" class="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="USD">USD ($)</option>
+                <option value="NTD">TWD/NTD (NT$)</option>
+                <option value="RMB">CNY/RMB (¥)</option>
+                <option value="JPY">JPY (¥)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Who is joining this city/trip?</span>
+              <button type="button" onclick="selectAllTripFormMembers()" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Select All</button>
+            </div>
+            <div id="trip-members-checklist" class="flex flex-wrap gap-2"></div>
+            <div class="flex items-center gap-2 pt-1">
+              <input id="trip-new-person-input" type="text" placeholder="Add new traveler name…" class="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button type="button" onclick="addNewPersonToTripForm()" class="min-h-[42px] px-3 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-xs font-bold text-slate-800 dark:text-white shrink-0 transition">+ Person</button>
+            </div>
+          </div>
+
+          <button type="button" id="trip-form-submit-btn" onclick="handleSaveTripForm()" class="w-full min-h-[46px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-500/20 transition">
+            <i data-lucide="plus-circle" class="w-4.5 h-4.5"></i>
+            Create & Switch to Trip
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: ADD / EDIT EXPENSE                                           -->
+  <!-- ===================================================================== -->
+  <div id="expense-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm animate-fade" onclick="if(event.target===this) closeExpenseModal()">
+    <div class="w-full max-w-lg max-h-[92vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden animate-sheet">
+      <div class="flex justify-center pt-2.5 sm:hidden">
+        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+      </div>
+      <div class="px-5 pt-3 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h2 id="expense-modal-title" class="text-lg font-extrabold text-slate-900 dark:text-white">Add Expense</h2>
+        <button type="button" onclick="closeExpenseModal()" aria-label="Close" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4">
+        <input type="hidden" id="expense-edit-id" value="" />
+
+        <!-- Trip Selector (shown in All Trips Combined view) -->
+        <div id="expense-trip-row" class="hidden">
+          <label for="expense-trip-select" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">City / Trip Leg</label>
+          <select id="expense-trip-select" onchange="handleExpenseTripChange(this.value)" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label for="expense-desc" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Description</label>
+          <input id="expense-desc" type="text" placeholder="e.g., Ichiran Ramen, Shinkansen, Airbnb…" class="w-full min-h-[46px] px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <!-- Amount + Currency -->
+        <div class="space-y-2">
+          <div class="grid grid-cols-5 gap-2">
+            <div class="col-span-3">
+              <label for="expense-amount" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Amount</label>
+              <input id="expense-amount" type="number" step="0.01" min="0" inputmode="decimal" oninput="updateExpenseLiveCalculations()" placeholder="0.00" class="w-full min-h-[48px] px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div class="col-span-2">
+              <label for="expense-currency" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Currency</label>
+              <select id="expense-currency" onchange="handleExpenseCurrencyChange()" class="w-full min-h-[48px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="USD">USD ($)</option>
+                <option value="NTD">NTD (NT$)</option>
+                <option value="RMB">RMB (¥)</option>
+                <option value="JPY">JPY (¥)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Live Base Currency Conversion & Quick Tax/Tip -->
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="expense-base-preview" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">≈ $0.00 USD</span>
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] font-bold uppercase text-slate-400 mr-0.5">Tax/Tip:</span>
+              <button type="button" onclick="applyTaxOrTip(8)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-[11px] font-bold text-slate-600 dark:text-slate-300">+8%</button>
+              <button type="button" onclick="applyTaxOrTip(10)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-[11px] font-bold text-slate-600 dark:text-slate-300">+10%</button>
+              <button type="button" onclick="applyTaxOrTip(15)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-[11px] font-bold text-slate-600 dark:text-slate-300">+15%</button>
+              <button type="button" onclick="applyTaxOrTip(20)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-[11px] font-bold text-slate-600 dark:text-slate-300">+20%</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Date + Paid By -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="expense-date" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Date</label>
+            <input id="expense-date" type="date" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="expense-paid-by" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Paid By</label>
+            <select id="expense-paid-by" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+        </div>
+
+        <!-- Category Picker -->
+        <div>
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Category</span>
+          <div id="expense-category-grid" class="grid grid-cols-6 gap-1.5"></div>
+        </div>
+
+        <!-- Flexible Splitting Section -->
+        <div class="rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 p-3.5 space-y-3 border border-slate-200/80 dark:border-slate-700/80">
+          <!-- Mode Toggle -->
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900">
+            <button type="button" id="expense-split-equal-btn" onclick="setSplitMode('equal')" class="min-h-[38px] rounded-lg text-xs font-extrabold transition">Equal Split</button>
+            <button type="button" id="expense-split-exact-btn" onclick="setSplitMode('exact')" class="min-h-[38px] rounded-lg text-xs font-extrabold transition">Exact Amounts</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="expense-split-status" class="text-xs font-bold text-slate-600 dark:text-slate-300">Split among 0 people</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="quickSelectSplitMembers('all')" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Select All</button>
+              <span class="text-slate-300 dark:text-slate-600">•</span>
+              <button type="button" onclick="quickSelectSplitMembers('me')" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">Only Me</button>
+            </div>
+          </div>
+
+          <div id="expense-split-members" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Modal Footer Actions -->
+      <div class="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-white dark:bg-slate-900 safe-bottom">
+        <button type="button" id="expense-delete-btn" onclick="deleteEditingExpense()" class="hidden min-h-[48px] px-4 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-sm flex items-center justify-center shrink-0 transition" aria-label="Delete expense">
+          <i data-lucide="trash-2" class="w-4.5 h-4.5"></i>
+        </button>
+        <button type="button" onclick="saveExpense()" class="flex-1 min-h-[48px] px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition">
+          <i data-lucide="check" class="w-4.5 h-4.5"></i>
+          Save Expense
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: EXCHANGE RATES SETTINGS                                      -->
+  <!-- ===================================================================== -->
+  <div id="rates-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm animate-fade" onclick="if(event.target===this) closeRatesModal()">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-sheet safe-bottom">
+      <div class="flex justify-center pt-2.5 sm:hidden">
+        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+      </div>
+      <div class="px-5 pt-3 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Exchange Rates</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Chase Sapphire Preferred &bull; Visa 0% FTF</p>
+        </div>
+        <button type="button" onclick="closeRatesModal()" aria-label="Close" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 p-3">
+          <div class="text-xs">
+            <p class="font-bold text-indigo-700 dark:text-indigo-300">Live Visa / Market Sync</p>
+            <p id="rate-sync-status" class="text-[11px] text-slate-500 dark:text-slate-400">Works offline using saved rates</p>
+          </div>
+          <button type="button" id="rate-sync-btn" onclick="syncLiveRates()" class="min-h-[40px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            Sync Live
+          </button>
+        </div>
+
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">How many units equal <span class="text-slate-900 dark:text-white font-bold">1.00 USD ($)</span>?</p>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <span class="px-2.5 py-1.5 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 text-xs font-extrabold w-28 text-center">TWD / NTD</span>
+            <input id="rate-ntd" type="number" step="0.01" inputmode="decimal" class="flex-1 min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-extrabold w-28 text-center">CNY / RMB</span>
+            <input id="rate-rmb" type="number" step="0.01" inputmode="decimal" class="flex-1 min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-extrabold w-28 text-center">JPY (¥)</span>
+            <input id="rate-jpy" type="number" step="0.01" inputmode="decimal" class="flex-1 min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" onclick="resetChaseRates()" class="min-h-[46px] px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold shrink-0 transition">Chase Defaults</button>
+          <button type="button" onclick="saveRates()" class="flex-1 min-h-[46px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">Save Rates</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: ADD / EDIT MEMBER                                            -->
+  <!-- ===================================================================== -->
+  <div id="member-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm animate-fade" onclick="if(event.target===this) closeMemberModal()">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-sheet safe-bottom">
+      <div class="px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h2 id="member-modal-title" class="text-lg font-extrabold text-slate-900 dark:text-white">Add Traveler</h2>
+        <button type="button" onclick="closeMemberModal()" aria-label="Close" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <input type="hidden" id="member-edit-id" value="" />
+        <div>
+          <label for="member-name-input" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Traveler Name</label>
+          <input id="member-name-input" type="text" placeholder="e.g., Alex, Sam, Maya…" class="w-full min-h-[46px] px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <button type="button" onclick="saveMember()" class="w-full min-h-[46px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">Save Traveler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: CUSTOM CONFIRMATION DIALOG (replaces alert/confirm)          -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+      <div class="space-y-1">
+        <h3 id="confirm-title" class="text-base font-extrabold text-slate-900 dark:text-white">Are you sure?</h3>
+        <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="closeConfirmModal()" class="flex-1 min-h-[44px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="flex-1 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION BAR (with optional Undo button)                    -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="hidden fixed left-4 right-4 z-[70] max-w-md mx-auto pointer-events-none" style="bottom: calc(5.25rem + env(safe-area-inset-bottom));">
+    <div class="pointer-events-auto rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-3 shadow-2xl flex items-center justify-between gap-3 border border-slate-700/50 dark:border-slate-200">
+      <span id="toast-message" class="text-xs font-semibold leading-snug"></span>
+      <button type="button" id="toast-undo-btn" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-xs font-extrabold shrink-0">Undo</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION JAVASCRIPT                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // 1. CONSTANTS, CURRENCIES & DEFAULTS
+    // =========================================================================
+    const STORAGE_KEY = 'voyagesplit_state_v3';
+    const LEGACY_KEYS = ['voyagesplit_state_v2', 'voyagesplit_state_v1'];
+    const SNAPSHOT_KEY = 'voyagesplit_snapshots_v1';
+    const MAX_SNAPSHOTS = 6;
+
+    const IDB_NAME = 'voyagesplit_db';
+    const IDB_VERSION = 1;
+    const IDB_STORE = 'ledger';
+    const ALL_TRIPS_ID = '__ALL_TRIPS__';
+
+    // Unambiguous currency metadata so RMB and JPY are never confused
+    const CURRENCIES = {
+      USD: {
+        code: 'USD',
+        label: 'USD ($)',
+        badge: 'USD',
+        symbol: '$',
+        decimals: 2,
+        badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25',
+      },
+      NTD: {
+        code: 'NTD',
+        label: 'TWD/NTD (NT$)',
+        badge: 'TWD/NTD',
+        symbol: 'NT$',
+        decimals: 0,
+        badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/25',
+      },
+      RMB: {
+        code: 'RMB',
+        label: 'CNY/RMB (¥)',
+        badge: 'CNY/RMB',
+        symbol: '¥',
+        decimals: 2,
+        badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25',
+      },
+      JPY: {
+        code: 'JPY',
+        label: 'JPY (¥)',
+        badge: 'JPY',
+        symbol: '¥',
+        decimals: 0,
+        badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25',
+      },
+    };
+
+    // Chase Sapphire Preferred (Visa • 0% Foreign Transaction Fee) default rates per 1 USD
+    const CHASE_DEFAULT_RATES = {
+      USD: 1,
+      NTD: 33.07,
+      RMB: 6.68,
+      JPY: 161.94,
+    };
+
+    const DEFAULT_GROUP_NAMES = ['Raffy', 'Steph', 'Duy', 'Roger (me)', 'Lee'];
+
+    const CATEGORIES = {
+      food: { label: 'Food', icon: 'utensils', bg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400' },
+      transit: { label: 'Transit', icon: 'train-front', bg: 'bg-sky-500/15 text-sky-600 dark:text-sky-400' },
+      lodging: { label: 'Lodging', icon: 'bed-double', bg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400' },
+      activity: { label: 'Activity', icon: 'ticket', bg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400' },
+      shopping: { label: 'Shopping', icon: 'shopping-bag', bg: 'bg-pink-500/15 text-pink-600 dark:text-pink-400' },
+      other: { label: 'Other', icon: 'receipt', bg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300' },
+    };
+
+    // =========================================================================
+    // 2. DATE, STRING & FORMATTING HELPERS
+    // =========================================================================
+    function todayISO() {
+      const now = new Date();
+      return formatDateISO(now);
+    }
+
+    function formatDateISO(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function addDaysISO(iso, deltaDays) {
+      const parts = (iso || todayISO()).split('-').map(Number);
+      const d = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+      d.setDate(d.getDate() + deltaDays);
+      return formatDateISO(d);
+    }
+
+    function formatDisplayDate(iso) {
+      if (!iso) return '';
+      const today = todayISO();
+      if (iso === today) return 'Today';
+      if (iso === addDaysISO(today, -1)) return 'Yesterday';
+      const [y, m, d] = iso.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      return dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' });
+    }
+
+    function formatShortTime(isoTimestamp) {
+      if (!isoTimestamp) return '—';
+      try {
+        const d = new Date(isoTimestamp);
+        return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) +
+          ' ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      } catch {
+        return '—';
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeName(name) {
+      return String(name || '').trim().toLowerCase();
+    }
+
+    function isActiveUserName(name) {
+      const n = String(name || '').trim();
+      return /\(me\)/i.test(n) || n.toLowerCase() === 'roger';
+    }
+
+    function getCurrency(code) {
+      return CURRENCIES[code] || CURRENCIES.USD;
+    }
+
+    function formatMoney(amount, currencyCode, showCode = false) {
+      const meta = getCurrency(currencyCode);
+      const safeNum = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+      const absFormatted = Math.abs(safeNum).toLocaleString('en-US', {
+        minimumFractionDigits: meta.decimals,
+        maximumFractionDigits: meta.decimals,
+      });
+      const sign = safeNum < -0.004 ? '-' : '';
+      return `${sign}${meta.symbol}${absFormatted}${showCode ? ' ' + meta.code : ''}`;
+    }
+
+    function convertAmount(amount, fromCurr, toCurr) {
+      const num = Number(amount) || 0;
+      if (fromCurr === toCurr) return num;
+      const rates = state.rates || CHASE_DEFAULT_RATES;
+      const fromRate = Number(rates[fromCurr]) || 1;
+      const toRate = Number(rates[toCurr]) || 1;
+      // Convert source currency -> USD -> target currency
+      const usdVal = num / fromRate;
+      return usdVal * toRate;
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        try {
+          window.lucide.createIcons();
+        } catch (err) {
+          console.warn('Icon render skipped:', err);
+        }
+      }
+    }
+
+    function createMembersFromNames(names, prefix = 'm') {
+      return names.map((n, idx) => ({ id: `${prefix}-${idx + 1}`, name: n }));
+    }
+
+    function getInitials(name) {
+      const clean = String(name || '?').replace(/\(me\)/i, '').trim();
+      const parts = clean.split(/\s+/).filter(Boolean);
+      if (!parts.length) return '?';
+      return parts.slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+    }
+
+    // =========================================================================
+    // 3. SAMPLE DATA & STATE INITIALIZATION
+    // =========================================================================
+    function createSampleState() {
+      const today = todayISO();
+      const d1 = addDaysISO(today, -1);
+      const d2 = addDaysISO(today, -2);
+
+      const tokyoMembers = [
+        { id: 't1-m1', name: 'Raffy' },
+        { id: 't1-m2', name: 'Steph' },
+        { id: 't1-m3', name: 'Duy' },
+        { id: 't1-m4', name: 'Roger (me)' },
+        { id: 't1-m5', name: 'Lee' },
+      ];
+      const taipeiMembers = [
+        { id: 't2-m1', name: 'Raffy' },
+        { id: 't2-m2', name: 'Steph' },
+        { id: 't2-m4', name: 'Roger (me)' },
+        { id: 't2-m5', name: 'Lee' },
+      ];
+      const shanghaiMembers = [
+        { id: 't3-m1', name: 'Raffy' },
+        { id: 't3-m3', name: 'Duy' },
+        { id: 't3-m4', name: 'Roger (me)' },
+      ];
+
+      return {
+        version: 3,
+        theme: 'dark',
+        baseCurrency: 'USD',
+        rates: { ...CHASE_DEFAULT_RATES },
+        ratesUpdatedAt: null,
+        activeTripId: 'trip-tokyo',
+        lastSavedAt: new Date().toISOString(),
+        lastBackupAt: null,
+        trips: [
+          {
+            id: 'trip-tokyo',
+            name: 'Tokyo & Kyoto (Japan)',
+            defaultCurrency: 'JPY',
+            activeUserId: 't1-m4',
+            members: tokyoMembers,
+            expenses: [
+              {
+                id: 'exp-1',
+                description: 'Ichiran Ramen Shibuya',
+                amount: 9200,
+                currency: 'JPY',
+                date: today,
+                category: 'food',
+                paidBy: 't1-m4',
+                splitMode: 'equal',
+                splitAmong: ['t1-m1', 't1-m2', 't1-m3', 't1-m4', 't1-m5'],
+                exactAmounts: {},
+              },
+              {
+                id: 'exp-2',
+                description: 'Shinkansen Express Tickets',
+                amount: 21500,
+                currency: 'JPY',
+                date: d1,
+                category: 'transit',
+                paidBy: 't1-m1',
+                splitMode: 'equal',
+                splitAmong: ['t1-m1', 't1-m2', 't1-m3', 't1-m4', 't1-m5'],
+                exactAmounts: {},
+              },
+              {
+                id: 'exp-3',
+                description: 'teamLab Planets Entry',
+                amount: 10300,
+                currency: 'JPY',
+                date: d2,
+                category: 'activity',
+                paidBy: 't1-m2',
+                splitMode: 'equal',
+                splitAmong: ['t1-m1', 't1-m2', 't1-m4', 't1-m5'],
+                exactAmounts: {},
+              },
+            ],
+            settlements: [],
+          },
+          {
+            id: 'trip-taipei',
+            name: 'Taipei (Taiwan)',
+            defaultCurrency: 'NTD',
+            activeUserId: 't2-m4',
+            members: taipeiMembers,
+            expenses: [
+              {
+                id: 'exp-4',
+                description: 'Din Tai Fung Xinyi Dinner',
+                amount: 3180,
+                currency: 'NTD',
+                date: today,
+                category: 'food',
+                paidBy: 't2-m4',
+                splitMode: 'equal',
+                splitAmong: ['t2-m1', 't2-m2', 't2-m4', 't2-m5'],
+                exactAmounts: {},
+              },
+              {
+                id: 'exp-5',
+                description: 'Taoyuan Airport MRT & Taxi',
+                amount: 1200,
+                currency: 'NTD',
+                date: d1,
+                category: 'transit',
+                paidBy: 't2-m5',
+                splitMode: 'equal',
+                splitAmong: ['t2-m1', 't2-m2', 't2-m4', 't2-m5'],
+                exactAmounts: {},
+              },
+            ],
+            settlements: [],
+          },
+          {
+            id: 'trip-shanghai',
+            name: 'Shanghai (China)',
+            defaultCurrency: 'RMB',
+            activeUserId: 't3-m4',
+            members: shanghaiMembers,
+            expenses: [
+              {
+                id: 'exp-6',
+                description: 'Boutique Hotel Bund (1 Night)',
+                amount: 1380,
+                currency: 'RMB',
+                date: d2,
+                category: 'lodging',
+                paidBy: 't3-m4',
+                splitMode: 'equal',
+                splitAmong: ['t3-m1', 't3-m3', 't3-m4'],
+                exactAmounts: {},
+              },
+              {
+                id: 'exp-7',
+                description: 'Yu Garden Snacks & Tea',
+                amount: 460,
+                currency: 'RMB',
+                date: today,
+                category: 'food',
+                paidBy: 't3-m3',
+                splitMode: 'equal',
+                splitAmong: ['t3-m1', 't3-m3', 't3-m4'],
+                exactAmounts: {},
+              },
+            ],
+            settlements: [],
+          },
+        ],
+      };
+    }
+
+    function normalizeLoadedState(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      // Support migrating older single-trip state format cleanly
+      if (!Array.isArray(raw.trips) && Array.isArray(raw.members)) {
+        const migratedTrip = {
+          id: 'trip-migrated-1',
+          name: raw.tripName || 'East Asia Trip',
+          defaultCurrency: raw.baseCurrency || 'USD',
+          activeUserId: raw.activeUserId || (raw.members[0] && raw.members[0].id) || 'm1',
+          members: raw.members,
+          expenses: Array.isArray(raw.expenses) ? raw.expenses : [],
+          settlements: Array.isArray(raw.settlements) ? raw.settlements : [],
+        };
+        return {
+          version: 3,
+          theme: raw.theme || 'dark',
+          baseCurrency: CURRENCIES[raw.baseCurrency] ? raw.baseCurrency : 'USD',
+          rates: { ...CHASE_DEFAULT_RATES, ...(raw.rates || {}) },
+          ratesUpdatedAt: raw.ratesUpdatedAt || null,
+          activeTripId: migratedTrip.id,
+          lastSavedAt: raw.lastSavedAt || new Date().toISOString(),
+          lastBackupAt: raw.lastBackupAt || null,
+          trips: [migratedTrip],
+        };
+      }
+
+      if (!Array.isArray(raw.trips) || raw.trips.length === 0) return null;
+
+      return {
+        version: 3,
+        theme: raw.theme === 'light' ? 'light' : 'dark',
+        baseCurrency: CURRENCIES[raw.baseCurrency] ? raw.baseCurrency : 'USD',
+        rates: {
+          USD: 1,
+          NTD: Number(raw.rates && raw.rates.NTD) > 0 ? Number(raw.rates.NTD) : CHASE_DEFAULT_RATES.NTD,
+          RMB: Number(raw.rates && raw.rates.RMB) > 0 ? Number(raw.rates.RMB) : CHASE_DEFAULT_RATES.RMB,
+          JPY: Number(raw.rates && raw.rates.JPY) > 0 ? Number(raw.rates.JPY) : CHASE_DEFAULT_RATES.JPY,
+        },
+        ratesUpdatedAt: raw.ratesUpdatedAt || null,
+        activeTripId: raw.activeTripId || raw.trips[0].id,
+        lastSavedAt: raw.lastSavedAt || new Date().toISOString(),
+        lastBackupAt: raw.lastBackupAt || null,
+        trips: raw.trips.map((t, idx) => ({
+          id: t.id || `trip-${idx + 1}`,
+          name: t.name || `Trip ${idx + 1}`,
+          defaultCurrency: CURRENCIES[t.defaultCurrency] ? t.defaultCurrency : 'USD',
+          activeUserId: t.activeUserId || (t.members && t.members[0] && t.members[0].id) || 'm1',
+          members: Array.isArray(t.members) && t.members.length ? t.members : createMembersFromNames(DEFAULT_GROUP_NAMES, `t${idx + 1}-m`),
+          expenses: Array.isArray(t.expenses) ? t.expenses : [],
+          settlements: Array.isArray(t.settlements) ? t.settlements : [],
+        })),
+      };
+    }
+
+    function loadInitialState() {
+      // 1. Try current storage key
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = normalizeLoadedState(JSON.parse(stored));
+          if (parsed) return parsed;
+        }
+      } catch (err) {
+        console.warn('Could not read primary localStorage:', err);
+      }
+
+      // 2. Fallback to legacy keys so existing saved trips carry over
+      for (const key of LEGACY_KEYS) {
+        try {
+          const legacy = localStorage.getItem(key);
+          if (legacy) {
+            const parsed = normalizeLoadedState(JSON.parse(legacy));
+            if (parsed) {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.warn('Legacy migration skipped:', key, err);
+        }
+      }
+
+      // 3. Seed realistic multi-city sample data
+      const sample = createSampleState();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+      } catch (err) {
+        console.warn('Could not seed localStorage:', err);
+      }
+      return sample;
+    }
+
+    // Global App State
+    let state = loadInitialState();
+
+    // UI Ephemeral State
+    let currentTab = 'expenses';
+    let expenseCategoryFilter = 'all';
+    let selectedCalendarDate = todayISO();
+    let calendarMonthCursor = new Date();
+    let dailySettlementDate = todayISO();
+
+    // Expense modal state
+    let modalCategory = 'food';
+    let modalSplitMode = 'equal';
+    let modalCheckedMembers = new Set();
+    let modalExactAmounts = {};
+    let modalTargetTripId = null;
+
+    // Trip modal state
+    let tripFormCheckedNames = new Set();
+    let tripFormExtraNames = [];
+
+    // Confirm modal callback
+    let confirmActionCallback = null;
+
+    // Undo toast timer
+    let toastTimer = null;
+    let currentUndoFn = null;
+
+    // IndexedDB status
+    let idbStatusText = 'Syncing…';
+    let storagePersistText = 'Checking…';
+
+    // =========================================================================
+    // 4. DUAL-WRITE PERSISTENCE (localStorage + IndexedDB + Snapshots)
+    // =========================================================================
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function writeIDB(payload) {
+      try {
+        const db = await openIDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(payload, 'currentState');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        idbStatusText = 'Mirrored';
+        updateSafetyCardUI();
+      } catch (err) {
+        idbStatusText = 'Unavailable';
+        updateSafetyCardUI();
+      }
+    }
+
+    async function readIDB() {
+      try {
+        const db = await openIDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get('currentState');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    function saveState() {
+      state.lastSavedAt = new Date().toISOString();
+      const saveEl = document.getElementById('header-save-status');
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (saveEl) {
+          saveEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Saved';
+          saveEl.className = 'inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold shrink-0';
+        }
+      } catch (err) {
+        if (saveEl) {
+          saveEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Storage full';
+          saveEl.className = 'inline-flex items-center gap-1 text-rose-500 font-semibold shrink-0';
+        }
+      }
+      // Async mirror into IndexedDB
+      writeIDB(JSON.parse(JSON.stringify(state)));
+      updateSafetyCardUI();
+    }
+
+    async function hydrateAndVerifyStorage() {
+      // Recover newer IndexedDB copy if localStorage was cleared by iOS
+      const idbState = await readIDB();
+      if (idbState) {
+        const normalized = normalizeLoadedState(idbState);
+        if (normalized) {
+          const idbTime = new Date(normalized.lastSavedAt || 0).getTime();
+          const memTime = new Date(state.lastSavedAt || 0).getTime();
+          if (idbTime > memTime + 2000) {
+            state = normalized;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+            renderAll();
+            showToast('Recovered latest backup from IndexedDB');
+          } else {
+            idbStatusText = 'Mirrored';
+          }
+        }
+      } else {
+        await writeIDB(JSON.parse(JSON.stringify(state)));
+      }
+
+      // Check persistent storage lock support
+      if (navigator.storage && typeof navigator.storage.persisted === 'function') {
+        try {
+          const persisted = await navigator.storage.persisted();
+          storagePersistText = persisted ? 'Protected (persistent)' : 'Best-effort (tap Lock)';
+        } catch {
+          storagePersistText = 'Standard browser storage';
+        }
+      } else {
+        storagePersistText = 'Add to Home Screen for durability';
+      }
+      updateSafetyCardUI();
+    }
+
+    async function requestPersistentStorage() {
+      if (navigator.storage && typeof navigator.storage.persist === 'function') {
+        try {
+          const granted = await navigator.storage.persist();
+          storagePersistText = granted ? 'Protected (persistent)' : 'Best-effort (Add to Home Screen)';
+          showToast(granted ? 'Persistent storage lock enabled!' : 'Browser kept best-effort storage. Add to Home Screen & back up JSON.');
+        } catch {
+          showToast('Storage lock unavailable on this browser.');
+        }
+      } else {
+        showToast('Tip: Use Add to Home Screen + Copy JSON backups regularly.');
+      }
+      updateSafetyCardUI();
+    }
+
+    // Flush immediately if user switches apps or closes tab on iOS
+    window.addEventListener('pagehide', () => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      writeIDB(JSON.parse(JSON.stringify(state)));
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+        writeIDB(JSON.parse(JSON.stringify(state)));
+      }
+    });
+
+    // Recovery Snapshots
+    function getSnapshots() {
+      try {
+        const list = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRecoverySnapshot(reason) {
+      const snaps = getSnapshots();
+      snaps.unshift({
+        id: `snap-${Date.now()}`,
+        reason: reason || 'Auto backup',
+        timestamp: new Date().toISOString(),
+        data: JSON.parse(JSON.stringify(state)),
+      });
+      try {
+        localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snaps.slice(0, MAX_SNAPSHOTS)));
+      } catch (err) {
+        console.warn('Could not save snapshot:', err);
+      }
+    }
+
+    function createManualSnapshot() {
+      saveRecoverySnapshot('Manual snapshot');
+      renderSnapshotsList();
+      showToast('Recovery snapshot saved!');
+    }
+
+    function confirmRestoreSnapshot(snapId) {
+      const snap = getSnapshots().find((s) => s.id === snapId);
+      if (!snap) return;
+      openConfirmModal(
+        'Restore Snapshot?',
+        `This restores your ledger from "${snap.reason}" (${formatShortTime(snap.timestamp)}). Your current state will also be saved as a snapshot first.`,
+        'Restore',
+        () => {
+          saveRecoverySnapshot('Before restore');
+          const restored = normalizeLoadedState(snap.data);
+          if (restored) {
+            state = restored;
+            saveState();
+            syncCalendarToTripDates();
+            renderAll();
+            showToast('Snapshot restored!');
+          }
+        }
+      );
+    }
+
+    // =========================================================================
+    // 5. TRIP & MEMBER SELECTORS
+    // =========================================================================
+    function isAllTripsView() {
+      return state.activeTripId === ALL_TRIPS_ID;
+    }
+
+    function getTripById(tripId) {
+      return state.trips.find((t) => t.id === tripId) || state.trips[0];
+    }
+
+    function getActiveTrip() {
+      if (isAllTripsView()) return state.trips[0];
+      const found = state.trips.find((t) => t.id === state.activeTripId);
+      if (!found && state.trips.length) {
+        state.activeTripId = state.trips[0].id;
+        return state.trips[0];
+      }
+      return found;
+    }
+
+    function getMemberName(memberId, trip) {
+      const t = trip || getActiveTrip();
+      const found = t && t.members.find((m) => m.id === memberId);
+      return found ? found.name : 'Unknown';
+    }
+
+    function getAllUniqueMemberNames() {
+      const seen = new Set();
+      const result = [];
+      state.trips.forEach((t) => {
+        t.members.forEach((m) => {
+          const key = normalizeName(m.name);
+          if (key && !seen.has(key)) {
+            seen.add(key);
+            result.push(m.name.trim());
+          }
+        });
+      });
+      return result.length ? result : [...DEFAULT_GROUP_NAMES];
+    }
+
+    function findActiveUserIdInTrip(trip) {
+      if (!trip || !trip.members.length) return null;
+      if (trip.activeUserId && trip.members.some((m) => m.id === trip.activeUserId)) {
+        return trip.activeUserId;
+      }
+      const me = trip.members.find((m) => isActiveUserName(m.name));
+      return me ? me.id : trip.members[0].id;
+    }
+
+    function getAllTripsExpenses(dateFilter = null) {
+      const list = [];
+      const trips = isAllTripsView() ? state.trips : [getActiveTrip()];
+      trips.forEach((trip) => {
+        if (!trip) return;
+        trip.expenses.forEach((exp) => {
+          if (dateFilter && exp.date !== dateFilter) return;
+          list.push({ ...exp, _tripId: trip.id, _tripName: trip.name, _trip: trip });
+        });
+      });
+      return list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
+    }
+
+    function getAllTripsSettlements(dateFilter = null) {
+      const list = [];
+      const trips = isAllTripsView() ? state.trips : [getActiveTrip()];
+      trips.forEach((trip) => {
+        if (!trip) return;
+        (trip.settlements || []).forEach((s) => {
+          if (dateFilter && s.date !== dateFilter) return;
+          list.push({ ...s, _tripId: trip.id, _tripName: trip.name, _trip: trip });
+        });
+      });
+      return list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
+    }
+
+    // =========================================================================
+    // 6. EXPENSE SPLITTING & GREEDY DEBT SIMPLIFICATION ENGINE
+    // =========================================================================
+    function computeExpenseShares(expense, trip) {
+      const shares = {};
+      const validIds = (expense.splitAmong || []).filter((id) =>
+        trip.members.some((m) => m.id === id)
+      );
+      if (!validIds.length) return shares;
+
+      const amount = Number(expense.amount) || 0;
+      const decimals = getCurrency(expense.currency).decimals;
+      const factor = Math.pow(10, decimals);
+
+      if (expense.splitMode === 'exact' && expense.exactAmounts) {
+        validIds.forEach((id) => {
+          shares[id] = Number(expense.exactAmounts[id]) || 0;
+        });
+        return shares;
+      }
+
+      // Penny-accurate equal split (eliminates $0.01 rounding drift)
+      const totalUnits = Math.round(amount * factor);
+      const baseUnits = Math.floor(totalUnits / validIds.length);
+      let remainder = totalUnits - baseUnits * validIds.length;
+
+      validIds.forEach((id) => {
+        const extra = remainder > 0 ? 1 : 0;
+        if (remainder > 0) remainder--;
+        shares[id] = (baseUnits + extra) / factor;
+      });
+      return shares;
+    }
+
+    function calculateBalances(dateFilter = null, includeSettlements = true) {
+      const base = state.baseCurrency;
+      const trips = isAllTripsView() ? state.trips : [getActiveTrip()];
+      const map = new Map();
+
+      function ensureMember(key, name, isMe) {
+        if (!map.has(key)) {
+          map.set(key, { key, name, isMe: !!isMe, paidBase: 0, shareBase: 0, settledDeltaBase: 0, netBase: 0 });
+        }
+        return map.get(key);
+      }
+
+      // Seed all active members in scope
+      trips.forEach((trip) => {
+        if (!trip) return;
+        const meId = findActiveUserIdInTrip(trip);
+        trip.members.forEach((m) => {
+          const key = isAllTripsView() ? normalizeName(m.name) : m.id;
+          ensureMember(key, m.name, m.id === meId || isActiveUserName(m.name));
+        });
+      });
+
+      let totalSpendBase = 0;
+      let expenseCount = 0;
+
+      // Aggregate expenses
+      trips.forEach((trip) => {
+        if (!trip) return;
+        trip.expenses.forEach((exp) => {
+          if (dateFilter && exp.date !== dateFilter) return;
+          const amountBase = convertAmount(exp.amount, exp.currency, base);
+          totalSpendBase += amountBase;
+          expenseCount++;
+
+          const payerName = getMemberName(exp.paidBy, trip);
+          const payerKey = isAllTripsView() ? normalizeName(payerName) : exp.paidBy;
+          const payerRec = ensureMember(payerKey, payerName, isActiveUserName(payerName));
+          payerRec.paidBase += amountBase;
+
+          const shares = computeExpenseShares(exp, trip);
+          Object.entries(shares).forEach(([memberId, shareAmt]) => {
+            const shareBase = convertAmount(shareAmt, exp.currency, base);
+            const mName = getMemberName(memberId, trip);
+            const mKey = isAllTripsView() ? normalizeName(mName) : memberId;
+            const mRec = ensureMember(mKey, mName, isActiveUserName(mName));
+            mRec.shareBase += shareBase;
+          });
+        });
+
+        // Aggregate settlements
+        if (includeSettlements) {
+          (trip.settlements || []).forEach((s) => {
+            if (dateFilter && s.date !== dateFilter) return;
+            const amtBase = convertAmount(s.amount, s.currency || base, base);
+            const fromName = s.fromName || getMemberName(s.fromId, trip);
+            const toName = s.toName || getMemberName(s.toId, trip);
+            const fromKey = isAllTripsView() ? normalizeName(fromName) : s.fromId;
+            const toKey = isAllTripsView() ? normalizeName(toName) : s.toId;
+            const fromRec = ensureMember(fromKey, fromName, isActiveUserName(fromName));
+            const toRec = ensureMember(toKey, toName, isActiveUserName(toName));
+            fromRec.settledDeltaBase += amtBase;
+            toRec.settledDeltaBase -= amtBase;
+          });
+        }
+      });
+
+      const members = Array.from(map.values()).map((r) => ({
+        ...r,
+        netBase: r.paidBase - r.shareBase + r.settledDeltaBase,
+      }));
+
+      return { members, totalSpendBase, expenseCount };
+    }
+
+    // Greedy Smart Debt Simplification algorithm
+    function simplifyDebts(members) {
+      const debtors = [];
+      const creditors = [];
+
+      members.forEach((m) => {
+        if (m.netBase < -0.005) {
+          debtors.push({ key: m.key, name: m.name, remaining: -m.netBase });
+        } else if (m.netBase > 0.005) {
+          creditors.push({ key: m.key, name: m.name, remaining: m.netBase });
+        }
+      });
+
+      debtors.sort((a, b) => b.remaining - a.remaining);
+      creditors.sort((a, b) => b.remaining - a.remaining);
+
+      const transfers = [];
+      let i = 0;
+      let j = 0;
+
+      while (i < debtors.length && j < creditors.length) {
+        const d = debtors[i];
+        const c = creditors[j];
+        const amount = Math.min(d.remaining, c.remaining);
+
+        if (amount > 0.005) {
+          transfers.push({
+            fromKey: d.key,
+            fromName: d.name,
+            toKey: c.key,
+            toName: c.name,
+            amountBase: amount,
+          });
+        }
+
+        d.remaining -= amount;
+        c.remaining -= amount;
+
+        if (d.remaining <= 0.005) i++;
+        if (c.remaining <= 0.005) j++;
+      }
+
+      return transfers;
+    }
+
+    // =========================================================================
+    // 7. RENDERING ENGINE
+    // =========================================================================
+    function renderAll() {
+      applyTheme();
+      renderHeader();
+      renderExpensesView();
+      renderCalendarView();
+      renderBalancesView();
+      renderSettingsView();
+      refreshIcons();
+    }
+
+    function renderHeader() {
+      const titleEl = document.getElementById('header-trip-name');
+      const metaEl = document.getElementById('header-trip-meta');
+      const badgeEl = document.getElementById('header-base-badge');
+
+      if (isAllTripsView()) {
+        titleEl.textContent = 'All Trips Combined';
+        metaEl.textContent = `${state.trips.length} ${state.trips.length === 1 ? 'city' : 'cities'} • ${getAllUniqueMemberNames().length} travelers`;
+      } else {
+        const trip = getActiveTrip();
+        titleEl.textContent = trip ? trip.name : 'VoyageSplit';
+        metaEl.textContent = trip ? `${trip.members.length} travelers • Local: ${getCurrency(trip.defaultCurrency).badge}` : '';
+      }
+
+      badgeEl.innerHTML = `<span>${state.baseCurrency}</span><i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-emerald-500"></i>`;
+    }
+
+    function renderExpensesView() {
+      const base = state.baseCurrency;
+      const { members, totalSpendBase, expenseCount } = calculateBalances(null, true);
+
+      // Update Hero Card
+      document.getElementById('hero-subtitle').textContent = isAllTripsView() ? 'Grand Total (All Cities)' : 'Total Trip Spend';
+      document.getElementById('hero-total-spend').textContent = formatMoney(totalSpendBase, base, true);
+      document.getElementById('hero-expense-count').textContent = `${expenseCount} ${expenseCount === 1 ? 'expense' : 'expenses'} across ${isAllTripsView() ? state.trips.length + ' legs' : getActiveTrip().name}`;
+
+      const meRec = members.find((m) => m.isMe) || members[0];
+      const myNet = meRec ? meRec.netBase : 0;
+      const myBalEl = document.getElementById('hero-my-balance');
+      const myLabelEl = document.getElementById('hero-my-label');
+      if (Math.abs(myNet) < 0.005) {
+        myBalEl.textContent = formatMoney(0, base);
+        myBalEl.className = 'text-xl font-extrabold tabular-nums mt-0.5 text-slate-200';
+        myLabelEl.textContent = 'Settled up';
+      } else if (myNet > 0) {
+        myBalEl.textContent = '+' + formatMoney(myNet, base);
+        myBalEl.className = 'text-xl font-extrabold tabular-nums mt-0.5 text-emerald-400';
+        myLabelEl.textContent = 'Owed to you';
+      } else {
+        myBalEl.textContent = formatMoney(myNet, base);
+        myBalEl.className = 'text-xl font-extrabold tabular-nums mt-0.5 text-rose-400';
+        myLabelEl.textContent = 'You owe';
+      }
+
+      // Render Category Filter Chips
+      const filterRow = document.getElementById('expense-cat-filter');
+      const chipDefs = [['all', 'All', 'layers'], ...Object.entries(CATEGORIES).map(([k, v]) => [k, v.label, v.icon])];
+      filterRow.innerHTML = chipDefs.map(([key, label, icon]) => {
+        const active = expenseCategoryFilter === key;
+        return `
+          <button type="button" onclick="setExpenseCategoryFilter('${key}')" class="min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 border transition ${
+            active
+              ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-sm'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-emerald-500/40'
+          }">
+            <i data-lucide="${icon}" class="w-3.5 h-3.5"></i>
+            ${label}
+          </button>
+        `;
+      }).join('');
+
+      // Filter expenses
+      const searchQ = (document.getElementById('expense-search').value || '').trim().toLowerCase();
+      let expenses = getAllTripsExpenses();
+      if (expenseCategoryFilter !== 'all') {
+        expenses = expenses.filter((e) => e.category === expenseCategoryFilter);
+      }
+      if (searchQ) {
+        expenses = expenses.filter((e) => {
+          const payer = getMemberName(e.paidBy, e._trip).toLowerCase();
+          return (e.description || '').toLowerCase().includes(searchQ) ||
+            payer.includes(searchQ) ||
+            (e._tripName || '').toLowerCase().includes(searchQ);
+        });
+      }
+
+      const listEl = document.getElementById('expenses-list');
+      if (!expenses.length) {
+        listEl.innerHTML = `
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 mx-auto flex items-center justify-center text-slate-400">
+              <i data-lucide="receipt" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-bold text-slate-700 dark:text-slate-200">No expenses yet</p>
+            <p class="text-xs text-slate-400">Tap "Add Expense" above to log your first meal, train, or ticket.</p>
+          </div>
+        `;
+        refreshIcons();
+        return;
+      }
+
+      listEl.innerHTML = expenses.map((e) => renderExpenseRowHTML(e, true)).join('');
+      refreshIcons();
+    }
+
+    function renderExpenseRowHTML(e, showCityBadge = true) {
+      const cat = CATEGORIES[e.category] || CATEGORIES.other;
+      const cur = getCurrency(e.currency);
+      const base = state.baseCurrency;
+      const payerName = getMemberName(e.paidBy, e._trip);
+      const converted = convertAmount(e.amount, e.currency, base);
+      const splitCount = (e.splitAmong || []).length;
+      const showSubConverted = e.currency !== base;
+
+      return `
+        <button type="button" onclick="openExpenseModal('${e._tripId}', '${e.id}')" class="w-full text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-500/40 active:scale-[0.99] p-3.5 shadow-sm flex items-center gap-3 transition">
+          <div class="w-11 h-11 rounded-2xl ${cat.bg} flex items-center justify-center shrink-0">
+            <i data-lucide="${cat.icon}" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <p class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(e.description)}</p>
+              ${showCityBadge && isAllTripsView() ? `<span class="px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-[10px] font-bold shrink-0 max-w-[100px] truncate">${escapeHtml(e._tripName.split('(')[0].trim())}</span>` : ''}
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <span class="font-semibold text-slate-700 dark:text-slate-300">${escapeHtml(payerName)}</span> paid • ${splitCount} ${splitCount === 1 ? 'person' : 'people'} • ${formatDisplayDate(e.date)}
+            </p>
+            <div class="flex items-center gap-1.5 pt-0.5">
+              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${cur.badgeClass}">${cur.badge}</span>
+              ${e.splitMode === 'exact' ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Exact</span>' : ''}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">${formatMoney(e.amount, e.currency)}</p>
+            ${showSubConverted ? `<p class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">≈ ${formatMoney(converted, base)}</p>` : ''}
+          </div>
+        </button>
+      `;
+    }
+
+    function setExpenseCategoryFilter(cat) {
+      expenseCategoryFilter = cat;
+      renderExpensesView();
+    }
+
+    // Calendar View
+    function syncCalendarToTripDates() {
+      const exps = getAllTripsExpenses();
+      if (exps.length && exps[0].date) {
+        const [y, m] = exps[0].date.split('-').map(Number);
+        calendarMonthCursor = new Date(y, m - 1, 1);
+      } else {
+        const now = new Date();
+        calendarMonthCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+      }
+    }
+
+    function shiftCalendarMonth(delta) {
+      calendarMonthCursor = new Date(calendarMonthCursor.getFullYear(), calendarMonthCursor.getMonth() + delta, 1);
+      renderCalendarView();
+    }
+
+    function jumpCalendarToToday() {
+      const now = new Date();
+      calendarMonthCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+      selectedCalendarDate = todayISO();
+      renderCalendarView();
+    }
+
+    function selectCalendarDay(iso) {
+      selectedCalendarDate = iso;
+      renderCalendarView();
+    }
+
+    function renderCalendarView() {
+      const year = calendarMonthCursor.getFullYear();
+      const month = calendarMonthCursor.getMonth();
+      const base = state.baseCurrency;
+      const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+      document.getElementById('cal-month-label').textContent = calendarMonthCursor.toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      });
+
+      // Aggregate daily totals for current scope
+      const dailyTotals = {};
+      const dailyCounts = {};
+      let monthSpend = 0;
+
+      getAllTripsExpenses().forEach((e) => {
+        if (!e.date) return;
+        const val = convertAmount(e.amount, e.currency, base);
+        dailyTotals[e.date] = (dailyTotals[e.date] || 0) + val;
+        dailyCounts[e.date] = (dailyCounts[e.date] || 0) + 1;
+        if (e.date.startsWith(monthPrefix)) monthSpend += val;
+      });
+
+      document.getElementById('cal-month-total').textContent = `${formatMoney(monthSpend, base, true)} spent this month`;
+
+      const firstDayWeekday = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const today = todayISO();
+
+      const cells = [];
+      for (let i = 0; i < firstDayWeekday; i++) {
+        cells.push('<div class="min-h-[54px]"></div>');
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const total = dailyTotals[iso] || 0;
+        const count = dailyCounts[iso] || 0;
+        const isSelected = iso === selectedCalendarDate;
+        const isToday = iso === today;
+
+        const compactTotal = total > 0
+          ? (total >= 1000 ? `${getCurrency(base).symbol}${(total / 1000).toFixed(1)}k` : `${getCurrency(base).symbol}${Math.round(total)}`)
+          : '';
+
+        cells.push(`
+          <button type="button" onclick="selectCalendarDay('${iso}')" class="min-h-[56px] rounded-2xl p-1 flex flex-col items-center justify-between border transition ${
+            isSelected
+              ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-md shadow-emerald-500/20'
+              : isToday
+                ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-400/50'
+                : 'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 border-transparent hover:border-slate-300 dark:hover:border-slate-700'
+          }">
+            <span class="text-xs font-extrabold leading-none mt-0.5">${day}</span>
+            ${count > 0 ? `
+              <span class="text-[9px] font-bold tabular-nums leading-none ${isSelected ? 'text-slate-900' : 'text-emerald-600 dark:text-emerald-400'}">${compactTotal}</span>
+              <span class="flex gap-0.5 mb-0.5">${Array.from({ length: Math.min(count, 3) }).map(() => `<span class="w-1 h-1 rounded-full ${isSelected ? 'bg-slate-900' : 'bg-emerald-500'}"></span>`).join('')}</span>
+            ` : '<span class="h-3"></span>'}
+          </button>
+        `);
+      }
+
+      document.getElementById('cal-grid').innerHTML = cells.join('');
+
+      // Selected day details
+      document.getElementById('cal-selected-date-label').textContent = `${formatDisplayDate(selectedCalendarDate)} (${selectedCalendarDate})`;
+      const dayExps = getAllTripsExpenses(selectedCalendarDate);
+      const dayTotal = dailyTotals[selectedCalendarDate] || 0;
+
+      document.getElementById('cal-day-total-bar').innerHTML = `
+        <span>${dayExps.length} ${dayExps.length === 1 ? 'expense' : 'expenses'}</span>
+        <span class="font-extrabold text-slate-900 dark:text-white tabular-nums">${formatMoney(dayTotal, base, true)}</span>
+      `;
+
+      const dayListEl = document.getElementById('cal-day-expenses');
+      dayListEl.innerHTML = dayExps.length
+        ? dayExps.map((e) => renderExpenseRowHTML(e, true)).join('')
+        : `<p class="text-xs text-slate-400 text-center py-4">No expenses logged on this day.</p>`;
+
+      // Calendar End-of-Day Settlement
+      document.getElementById('cal-settlement-sub').textContent = `Requests for ${formatDisplayDate(selectedCalendarDate)}`;
+      renderTransfersIntoElement('cal-day-settlement', selectedCalendarDate, true);
+      document.getElementById('cal-copy-day-btn').classList.toggle('hidden', dayExps.length === 0);
+
+      refreshIcons();
+    }
+
+    // Balances & Settlements View
+    function shiftDailySettlementDate(delta) {
+      dailySettlementDate = addDaysISO(dailySettlementDate, delta);
+      renderBalancesView();
+    }
+
+    function setDailySettlementDate(iso) {
+      if (!iso) return;
+      dailySettlementDate = iso;
+      renderBalancesView();
+    }
+
+    function jumpDailyToLatestExpense() {
+      const exps = getAllTripsExpenses();
+      if (exps.length && exps[0].date) {
+        dailySettlementDate = exps[0].date;
+        renderBalancesView();
+      }
+    }
+
+    function renderTransfersIntoElement(elId, dateFilter, isDaily) {
+      const el = document.getElementById(elId);
+      const base = state.baseCurrency;
+      const { members, expenseCount } = calculateBalances(dateFilter, true);
+      const transfers = simplifyDebts(members);
+
+      if (isDaily && expenseCount === 0 && transfers.length === 0) {
+        el.innerHTML = `<div class="rounded-2xl bg-white/70 dark:bg-slate-900/50 border border-dashed border-slate-300 dark:border-slate-700 p-3.5 text-center text-xs text-slate-400">No expenses logged on ${formatDisplayDate(dateFilter)}.</div>`;
+        return transfers;
+      }
+
+      if (!transfers.length) {
+        el.innerHTML = `
+          <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 flex items-center gap-2.5 text-emerald-700 dark:text-emerald-300">
+            <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
+            <span class="text-xs font-bold">${isDaily ? `All settled for ${formatDisplayDate(dateFilter)}!` : 'Everyone is completely settled up!'}</span>
+          </div>
+        `;
+        return transfers;
+      }
+
+      el.innerHTML = transfers.map((t) => `
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-2.5 shadow-sm">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+              <span class="text-rose-600 dark:text-rose-400">${escapeHtml(t.fromName)}</span>
+              <span class="text-slate-400 font-medium mx-1">pays</span>
+              <span class="text-emerald-600 dark:text-emerald-400">${escapeHtml(t.toName)}</span>
+            </p>
+            <p class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">${formatMoney(t.amountBase, base, true)}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button"
+              data-from="${escapeHtml(t.fromName)}"
+              data-to="${escapeHtml(t.toName)}"
+              data-amount="${t.amountBase.toFixed(2)}"
+              data-date="${dateFilter || ''}"
+              onclick="copySingleDebtRequest(this)"
+              class="min-h-[38px] px-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center gap-1 transition">
+              <i data-lucide="send" class="w-3 h-3"></i>
+              Request
+            </button>
+            <button type="button"
+              data-from-key="${escapeHtml(t.fromKey)}"
+              data-from-name="${escapeHtml(t.fromName)}"
+              data-to-key="${escapeHtml(t.toKey)}"
+              data-to-name="${escapeHtml(t.toName)}"
+              data-amount="${t.amountBase.toFixed(4)}"
+              data-date="${dateFilter || todayISO()}"
+              onclick="markSettlementPaid(this)"
+              class="min-h-[38px] px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold transition">
+              Settled
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      return transfers;
+    }
+
+    function renderBalancesView() {
+      const base = state.baseCurrency;
+      document.getElementById('daily-date-input').value = dailySettlementDate;
+      document.getElementById('balances-base-pill').textContent = base;
+
+      // Show jump button if selected date has no expenses but trip has expenses
+      const dayExps = getAllTripsExpenses(dailySettlementDate);
+      const allExps = getAllTripsExpenses();
+      const jumpBtn = document.getElementById('daily-jump-latest-btn');
+      if (!dayExps.length && allExps.length && allExps[0].date !== dailySettlementDate) {
+        jumpBtn.classList.remove('hidden');
+        jumpBtn.innerHTML = `<i data-lucide="calendar-search" class="w-3.5 h-3.5"></i> Jump to latest expense day (${formatDisplayDate(allExps[0].date)})`;
+      } else {
+        jumpBtn.classList.add('hidden');
+      }
+
+      // Render Today's Settlement
+      const dailyTransfers = renderTransfersIntoElement('daily-settlement-list', dailySettlementDate, true);
+      document.getElementById('daily-copy-all-btn').classList.toggle('hidden', dailyTransfers.length === 0);
+
+      // Render Smart Settle Up (Overall)
+      document.getElementById('overall-settle-subtitle').textContent = isAllTripsView()
+        ? 'Combined minimum transfers across all cities'
+        : `Minimum transfers for ${getActiveTrip().name}`;
+      renderTransfersIntoElement('overall-settlement-list', null, false);
+
+      // Render Net Balances
+      const { members } = calculateBalances(null, true);
+      const sortedMembers = [...members].sort((a, b) => b.netBase - a.netBase);
+      document.getElementById('net-balances-list').innerHTML = sortedMembers.map((m) => {
+        const isPos = m.netBase > 0.005;
+        const isNeg = m.netBase < -0.005;
+        const netClass = isPos
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : isNeg
+            ? 'text-rose-600 dark:text-rose-400'
+            : 'text-slate-400';
+        const netText = isPos ? '+' + formatMoney(m.netBase, base) : formatMoney(m.netBase, base);
+        const subText = isPos ? 'is owed' : isNeg ? 'owes' : 'settled';
+
+        return `
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-3 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full ${isPos ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : isNeg ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'} font-extrabold text-xs flex items-center justify-center shrink-0">
+              ${escapeHtml(getInitials(m.name))}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(m.name)}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">Paid ${formatMoney(m.paidBase, base)} • Share ${formatMoney(m.shareBase, base)}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-sm font-extrabold tabular-nums ${netClass}">${netText}</p>
+              <p class="text-[10px] font-bold uppercase tracking-wide ${netClass}">${subText}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render Settlement History
+      const settlements = getAllTripsSettlements();
+      document.getElementById('settlement-history-count').textContent = `${settlements.length} logged`;
+      const histEl = document.getElementById('settlement-history-list');
+      if (!settlements.length) {
+        histEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">No settlement payments recorded yet.</p>`;
+      } else {
+        histEl.innerHTML = settlements.map((s) => {
+          const fromN = s.fromName || getMemberName(s.fromId, s._trip);
+          const toN = s.toName || getMemberName(s.toId, s._trip);
+          return `
+            <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(fromN)} → ${escapeHtml(toN)}</p>
+                <p class="text-[11px] text-slate-400">${formatDisplayDate(s.date)}${isAllTripsView() ? ' • ' + escapeHtml(s._tripName.split('(')[0].trim()) : ''}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">${formatMoney(s.amount, s.currency || base, true)}</span>
+                <button type="button" onclick="deleteSettlement('${s._tripId}', '${s.id}')" aria-label="Delete settlement" class="w-9 h-9 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 flex items-center justify-center transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      refreshIcons();
+    }
+
+    function markSettlementPaid(btn) {
+      const fromKey = btn.dataset.fromKey;
+      const fromName = btn.dataset.fromName;
+      const toKey = btn.dataset.toKey;
+      const toName = btn.dataset.toName;
+      const amount = Number(btn.dataset.amount) || 0;
+      const dateStr = btn.dataset.date || todayISO();
+      if (amount <= 0.005) return;
+
+      const targetTrip = isAllTripsView() ? state.trips[0] : getActiveTrip();
+      const settlement = {
+        id: `set-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        fromId: fromKey,
+        fromName,
+        toId: toKey,
+        toName,
+        amount: Number(amount.toFixed(2)),
+        currency: state.baseCurrency,
+        date: dateStr,
+      };
+      if (!Array.isArray(targetTrip.settlements)) targetTrip.settlements = [];
+      targetTrip.settlements.push(settlement);
+      saveState();
+      renderAll();
+      showToast(`Marked ${fromName} → ${toName} (${formatMoney(amount, state.baseCurrency)}) as settled`, () => {
+        targetTrip.settlements = targetTrip.settlements.filter((x) => x.id !== settlement.id);
+        saveState();
+        renderAll();
+      });
+    }
+
+    function deleteSettlement(tripId, settlementId) {
+      const trip = getTripById(tripId);
+      if (!trip) return;
+      const idx = (trip.settlements || []).findIndex((s) => s.id === settlementId);
+      if (idx === -1) return;
+      const removed = trip.settlements.splice(idx, 1)[0];
+      saveState();
+      renderAll();
+      showToast('Settlement removed', () => {
+        trip.settlements.splice(idx, 0, removed);
+        saveState();
+        renderAll();
+      });
+    }
+
+    function copySingleDebtRequest(btn) {
+      const from = btn.dataset.from;
+      const to = btn.dataset.to;
+      const amt = Number(btn.dataset.amount) || 0;
+      const dateStr = btn.dataset.date;
+      const label = dateStr ? `for ${formatDisplayDate(dateStr)} (${dateStr})` : 'for our trip';
+      const text = `Hey ${from}! Quick VoyageSplit request ${label}: you owe ${to} ${formatMoney(amt, state.baseCurrency, true)}. Thanks!`;
+      copyTextToClipboard(text, `Copied request for ${from}`);
+    }
+
+    function copyDailySettlementSummary(dateStr) {
+      const base = state.baseCurrency;
+      const { members, totalSpendBase } = calculateBalances(dateStr, true);
+      const transfers = simplifyDebts(members);
+      if (!transfers.length) {
+        showToast('Nothing to settle for this day!');
+        return;
+      }
+      const header = isAllTripsView() ? 'All Trips Combined' : getActiveTrip().name;
+      const lines = [
+        `VoyageSplit • ${header}`,
+        `Settlement for ${formatDisplayDate(dateStr)} (${dateStr}) • Spend: ${formatMoney(totalSpendBase, base, true)}`,
+        '---',
+        ...transfers.map((t) => `• ${t.fromName} pays ${t.toName}: ${formatMoney(t.amountBase, base, true)}`),
+      ];
+      copyTextToClipboard(lines.join('\n'), `Copied ${formatDisplayDate(dateStr)} settlement summary`);
+    }
+
+    function copyOverallSettlementSummary() {
+      const base = state.baseCurrency;
+      const { members, totalSpendBase } = calculateBalances(null, true);
+      const transfers = simplifyDebts(members);
+      if (!transfers.length) {
+        showToast('Everyone is already settled up!');
+        return;
+      }
+      const header = isAllTripsView() ? 'All Trips Combined' : getActiveTrip().name;
+      const lines = [
+        `VoyageSplit • ${header} (Overall Smart Settle Up)`,
+        `Total Spend: ${formatMoney(totalSpendBase, base, true)}`,
+        '---',
+        ...transfers.map((t) => `• ${t.fromName} pays ${t.toName}: ${formatMoney(t.amountBase, base, true)}`),
+      ];
+      copyTextToClipboard(lines.join('\n'), 'Copied Smart Settle Up summary');
+    }
+
+    // Settings View
+    function updateSafetyCardUI() {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const modeBadge = document.getElementById('safety-mode-badge');
+      if (modeBadge) {
+        modeBadge.textContent = isStandalone ? 'Home Screen App' : 'Safari Tab';
+        modeBadge.className = isStandalone
+          ? 'px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0'
+          : 'px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0';
+      }
+      const idbEl = document.getElementById('safety-idb-status');
+      if (idbEl) {
+        idbEl.textContent = idbStatusText;
+        idbEl.className = idbStatusText === 'Mirrored'
+          ? 'font-bold text-emerald-600 dark:text-emerald-400 mt-0.5'
+          : 'font-bold text-amber-600 dark:text-amber-400 mt-0.5';
+      }
+      const savedEl = document.getElementById('safety-last-saved');
+      if (savedEl) savedEl.textContent = formatShortTime(state.lastSavedAt);
+      const backupEl = document.getElementById('safety-last-backup');
+      if (backupEl) backupEl.textContent = state.lastBackupAt ? formatShortTime(state.lastBackupAt) : 'Not yet';
+      const persistEl = document.getElementById('safety-persist-status');
+      if (persistEl) persistEl.textContent = `Storage lock: ${storagePersistText}`;
+      const persistBtn = document.getElementById('safety-persist-btn');
+      if (persistBtn) persistBtn.classList.toggle('hidden', storagePersistText.startsWith('Protected'));
+    }
+
+    function renderSnapshotsList() {
+      const el = document.getElementById('snapshots-list');
+      if (!el) return;
+      const snaps = getSnapshots();
+      if (!snaps.length) {
+        el.innerHTML = `<p class="text-[11px] text-slate-400">No snapshots yet. Automatic snapshots save before resets or deletions.</p>`;
+        return;
+      }
+      el.innerHTML = snaps.map((s) => `
+        <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 px-3 py-2">
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(s.reason)}</p>
+            <p class="text-[10px] text-slate-400">${formatShortTime(s.timestamp)}</p>
+          </div>
+          <button type="button" onclick="confirmRestoreSnapshot('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold shrink-0">Restore</button>
+        </div>
+      `).join('');
+    }
+
+    function renderSettingsView() {
+      updateSafetyCardUI();
+      renderSnapshotsList();
+
+      document.getElementById('settings-base-currency').value = state.baseCurrency;
+      const r = state.rates;
+      document.getElementById('settings-rates-summary').innerHTML = `
+        <div class="rounded-2xl bg-sky-500/10 p-2.5">
+          <p class="text-[10px] font-bold text-sky-600 dark:text-sky-400">TWD/NTD</p>
+          <p class="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">${Number(r.NTD).toFixed(2)}</p>
+        </div>
+        <div class="rounded-2xl bg-rose-500/10 p-2.5">
+          <p class="text-[10px] font-bold text-rose-600 dark:text-rose-400">CNY/RMB</p>
+          <p class="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">${Number(r.RMB).toFixed(2)}</p>
+        </div>
+        <div class="rounded-2xl bg-amber-500/10 p-2.5">
+          <p class="text-[10px] font-bold text-amber-600 dark:text-amber-400">JPY (¥)</p>
+          <p class="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">${Number(r.JPY).toFixed(2)}</p>
+        </div>
+      `;
+
+      const updEl = document.getElementById('settings-rates-updated');
+      if (state.ratesUpdatedAt) {
+        updEl.classList.remove('hidden');
+        updEl.textContent = `Last live sync: ${formatShortTime(state.ratesUpdatedAt)}`;
+      } else {
+        updEl.classList.add('hidden');
+      }
+
+      // Members Card
+      const trip = getActiveTrip();
+      const titleEl = document.getElementById('settings-members-title');
+      const subEl = document.getElementById('settings-members-sub');
+      const listEl = document.getElementById('settings-members-list');
+
+      if (isAllTripsView()) {
+        titleEl.textContent = 'All Group Travelers';
+        subEl.textContent = 'Switch to a city leg to edit individual rosters';
+        listEl.innerHTML = getAllUniqueMemberNames().map((name) => `
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5 flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold flex items-center justify-center shrink-0">${escapeHtml(getInitials(name))}</div>
+            <span class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(name)}</span>
+          </div>
+        `).join('');
+      } else {
+        titleEl.textContent = `Travelers in ${trip.name}`;
+        subEl.textContent = `${trip.members.length} members in this city leg`;
+        listEl.innerHTML = trip.members.map((m) => `
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold flex items-center justify-center shrink-0">${escapeHtml(getInitials(m.name))}</div>
+              <span class="text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(m.name)}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openMemberModal('${m.id}')" aria-label="Edit member" class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-emerald-500 flex items-center justify-center transition">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="removeMemberFromTrip('${m.id}')" aria-label="Remove member" class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-500 flex items-center justify-center transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      refreshIcons();
+    }
+
+    // =========================================================================
+    // 8. TRIPS MODAL (Select / All Trips Combined / Add / Pencil Edit / Delete)
+    // =========================================================================
+    function openTripsModal() {
+      resetTripForm();
+      renderTripsModalList();
+      document.getElementById('trips-modal').classList.remove('hidden');
+      syncBodyScrollLock();
+      refreshIcons();
+    }
+
+    function closeTripsModal() {
+      document.getElementById('trips-modal').classList.add('hidden');
+      syncBodyScrollLock();
+    }
+
+    function renderTripsModalList() {
+      const base = state.baseCurrency;
+      const listEl = document.getElementById('trips-list');
+
+      // Calculate Grand Total across all city legs
+      let grandTotal = 0;
+      let grandExpenses = 0;
+      state.trips.forEach((t) => {
+        grandExpenses += t.expenses.length;
+        t.expenses.forEach((e) => { grandTotal += convertAmount(e.amount, e.currency, base); });
+      });
+
+      const allNames = getAllUniqueMemberNames();
+      const allActive = isAllTripsView();
+
+      const combinedCard = `
+        <div onclick="selectTrip('${ALL_TRIPS_ID}')" role="button" tabindex="0" class="w-full text-left rounded-2xl p-3.5 border transition cursor-pointer ${
+          allActive
+            ? 'bg-indigo-500/10 border-indigo-500/60 shadow-sm'
+            : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/80 hover:border-indigo-400/60'
+        }">
+          <div class="flex items-center gap-2 flex-wrap">
+            <i data-lucide="globe" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+            <span class="text-sm font-extrabold text-slate-900 dark:text-white">All Trips Combined</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300">${state.trips.length} ${state.trips.length === 1 ? 'CITY' : 'CITIES'}</span>
+            ${allActive ? '<span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-extrabold">Active</span>' : ''}
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">${allNames.length} travelers: ${escapeHtml(allNames.join(', '))}</p>
+          <p class="text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums mt-0.5">${grandExpenses} total expenses • Grand Total: ${formatMoney(grandTotal, base, true)}</p>
+        </div>
+      `;
+
+      const tripCards = state.trips.map((t) => {
+        const isActive = !allActive && state.activeTripId === t.id;
+        const cur = getCurrency(t.defaultCurrency);
+        const totalBase = t.expenses.reduce((sum, e) => sum + convertAmount(e.amount, e.currency, base), 0);
+
+        return `
+          <div class="rounded-2xl p-3.5 border transition flex items-center justify-between gap-2.5 ${
+            isActive
+              ? 'bg-emerald-500/10 border-emerald-500/60 shadow-sm'
+              : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/80 hover:border-emerald-500/40'
+          }">
+            <div onclick="selectTrip('${t.id}')" role="button" tabindex="0" class="min-w-0 flex-1 cursor-pointer">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(t.name)}</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${cur.badgeClass}">${cur.badge}</span>
+                ${isActive ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-extrabold">Active</span>' : ''}
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">${t.members.length} travelers: ${escapeHtml(t.members.map((m) => m.name).join(', '))}</p>
+              <p class="text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums mt-0.5">${t.expenses.length} expenses • Total: ${formatMoney(totalBase, base, true)}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="startEditTrip('${t.id}')" aria-label="Edit trip" class="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-emerald-500 hover:border-emerald-500/50 flex items-center justify-center transition">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="confirmDeleteTrip('${t.id}')" aria-label="Delete trip" class="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-500 hover:border-rose-500/50 flex items-center justify-center transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.innerHTML = combinedCard + tripCards;
+    }
+
+    function selectTrip(tripId) {
+      state.activeTripId = tripId;
+      syncCalendarToTripDates();
+      saveState();
+      closeTripsModal();
+      renderAll();
+    }
+
+    function resetTripForm() {
+      document.getElementById('trip-edit-id').value = '';
+      document.getElementById('trip-name-input').value = '';
+      document.getElementById('trip-currency-select').value = 'USD';
+      document.getElementById('trip-new-person-input').value = '';
+      document.getElementById('trip-form-heading').textContent = 'Add New Trip or City Leg';
+      document.getElementById('trip-form-cancel-btn').classList.add('hidden');
+      document.getElementById('trip-form-submit-btn').innerHTML = `<i data-lucide="plus-circle" class="w-4.5 h-4.5"></i> Create & Switch to Trip`;
+
+      tripFormExtraNames = [];
+      tripFormCheckedNames = new Set(getAllUniqueMemberNames().map(normalizeName));
+      renderTripFormChecklist();
+      refreshIcons();
+    }
+
+    function startEditTrip(tripId) {
+      const trip = getTripById(tripId);
+      if (!trip) return;
+
+      document.getElementById('trip-edit-id').value = trip.id;
+      document.getElementById('trip-name-input').value = trip.name;
+      document.getElementById('trip-currency-select').value = trip.defaultCurrency;
+      document.getElementById('trip-form-heading').textContent = `Edit "${trip.name}"`;
+      document.getElementById('trip-form-cancel-btn').classList.remove('hidden');
+      document.getElementById('trip-form-submit-btn').innerHTML = `<i data-lucide="check" class="w-4.5 h-4.5"></i> Save Trip Changes`;
+
+      tripFormExtraNames = [];
+      tripFormCheckedNames = new Set(trip.members.map((m) => normalizeName(m.name)));
+      renderTripFormChecklist();
+      refreshIcons();
+      document.getElementById('trip-name-input').focus();
+    }
+
+    function getTripFormCandidateNames() {
+      const seen = new Set();
+      const out = [];
+      [...getAllUniqueMemberNames(), ...tripFormExtraNames].forEach((n) => {
+        const key = normalizeName(n);
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          out.push(n.trim());
+        }
+      });
+      return out;
+    }
+
+    function renderTripFormChecklist() {
+      const container = document.getElementById('trip-members-checklist');
+      const names = getTripFormCandidateNames();
+      container.innerHTML = names.map((name) => {
+        const norm = normalizeName(name);
+        const checked = tripFormCheckedNames.has(norm);
+        return `
+          <label class="min-h-[40px] px-3 rounded-xl border flex items-center gap-2 cursor-pointer select-none transition ${
+            checked
+              ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-800 dark:text-emerald-200'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+          }">
+            <input type="checkbox" ${checked ? 'checked' : ''} data-name="${escapeHtml(name)}" onchange="toggleTripFormMember(this)" class="w-4 h-4 accent-emerald-500 rounded" />
+            <span class="text-xs font-bold">${escapeHtml(name)}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function toggleTripFormMember(checkbox) {
+      const norm = normalizeName(checkbox.dataset.name);
+      if (checkbox.checked) tripFormCheckedNames.add(norm);
+      else tripFormCheckedNames.delete(norm);
+      renderTripFormChecklist();
+    }
+
+    function selectAllTripFormMembers() {
+      getTripFormCandidateNames().forEach((n) => tripFormCheckedNames.add(normalizeName(n)));
+      renderTripFormChecklist();
+    }
+
+    function addNewPersonToTripForm() {
+      const input = document.getElementById('trip-new-person-input');
+      const name = input.value.trim();
+      if (!name) return;
+      tripFormExtraNames.push(name);
+      tripFormCheckedNames.add(normalizeName(name));
+      input.value = '';
+      renderTripFormChecklist();
+    }
+
+    function handleSaveTripForm() {
+      const editId = document.getElementById('trip-edit-id').value;
+      const name = document.getElementById('trip-name-input').value.trim();
+      const currency = document.getElementById('trip-currency-select').value || 'USD';
+      const selectedNames = getTripFormCandidateNames().filter((n) => tripFormCheckedNames.has(normalizeName(n)));
+
+      if (!name) {
+        showToast('Please enter a trip or city name.');
+        return;
+      }
+      if (!selectedNames.length) {
+        showToast('Select at least one traveler for this trip.');
+        return;
+      }
+
+      if (editId) {
+        const trip = getTripById(editId);
+        if (!trip) return;
+
+        trip.name = name;
+        trip.defaultCurrency = currency;
+
+        // Preserve existing member IDs so linked expenses remain intact
+        const keptMembers = [];
+        const keptNorms = new Set();
+        const usedIds = new Set();
+        trip.expenses.forEach((e) => {
+          usedIds.add(e.paidBy);
+          (e.splitAmong || []).forEach((id) => usedIds.add(id));
+        });
+
+        let protectedCount = 0;
+        trip.members.forEach((m) => {
+          const norm = normalizeName(m.name);
+          if (tripFormCheckedNames.has(norm)) {
+            keptMembers.push(m);
+            keptNorms.add(norm);
+          } else if (usedIds.has(m.id)) {
+            keptMembers.push(m);
+            keptNorms.add(norm);
+            protectedCount++;
+          }
+        });
+
+        selectedNames.forEach((n, idx) => {
+          const norm = normalizeName(n);
+          if (!keptNorms.has(norm)) {
+            keptMembers.push({ id: `m-${Date.now()}-${idx}`, name: n });
+            keptNorms.add(norm);
+          }
+        });
+
+        trip.members = keptMembers;
+        trip.activeUserId = findActiveUserIdInTrip(trip);
+
+        saveState();
+        resetTripForm();
+        renderTripsModalList();
+        renderAll();
+        showToast(protectedCount
+          ? `Updated "${trip.name}" (kept ${protectedCount} traveler(s) linked to existing expenses)`
+          : `Updated "${trip.name}"`
+        );
+        return;
+      }
+
+      // Create new trip leg
+      const members = selectedNames.map((n, idx) => ({ id: `m-${Date.now()}-${idx}`, name: n }));
+      const me = members.find((m) => isActiveUserName(m.name));
+      const newTripId = `trip-${Date.now()}`;
+      state.trips.push({
+        id: newTripId,
+        name,
+        defaultCurrency: currency,
+        activeUserId: me ? me.id : members[0].id,
+        members,
+        expenses: [],
+        settlements: [],
+      });
+      state.activeTripId = newTripId;
+      syncCalendarToTripDates();
+      saveState();
+      closeTripsModal();
+      renderAll();
+      showToast(`Created & switched to "${name}"`);
+    }
+
+    function confirmDeleteTrip(tripId) {
+      if (state.trips.length <= 1) {
+        showToast('You must keep at least one trip.');
+        return;
+      }
+      const trip = getTripById(tripId);
+      if (!trip) return;
+      openConfirmModal(
+        `Delete "${trip.name}"?`,
+        `This permanently deletes ${trip.expenses.length} expenses in this city leg. An automatic recovery snapshot will be saved first.`,
+        'Delete Trip',
+        () => {
+          saveRecoverySnapshot(`Before deleting ${trip.name}`);
+          state.trips = state.trips.filter((t) => t.id !== tripId);
+          if (state.activeTripId === tripId) {
+            state.activeTripId = state.trips[0].id;
+          }
+          saveState();
+          renderTripsModalList();
+          renderAll();
+          showToast(`Deleted "${trip.name}"`);
+        }
+      );
+    }
+
+    // =========================================================================
+    // 9. EXPENSE MODAL & FLEXIBLE SPLITTING
+    // =========================================================================
+    function openExpenseModalForSelectedDate() {
+      openExpenseModal(null, null, selectedCalendarDate);
+    }
+
+    function openExpenseModal(explicitTripId = null, expenseId = null, defaultDate = null) {
+      const tripRow = document.getElementById('expense-trip-row');
+      const tripSelect = document.getElementById('expense-trip-select');
+      const deleteBtn = document.getElementById('expense-delete-btn');
+      const titleEl = document.getElementById('expense-modal-title');
+      const editInput = document.getElementById('expense-edit-id');
+
+      tripSelect.innerHTML = state.trips.map((t) => `<option value="${t.id}">${escapeHtml(t.name)} (${getCurrency(t.defaultCurrency).badge})</option>`).join('');
+
+      let targetTrip = explicitTripId ? getTripById(explicitTripId) : getActiveTrip();
+      let editingExpense = null;
+      if (expenseId && targetTrip) {
+        editingExpense = targetTrip.expenses.find((e) => e.id === expenseId) || null;
+      }
+
+      modalTargetTripId = targetTrip.id;
+      tripSelect.value = targetTrip.id;
+      tripRow.classList.toggle('hidden', !(isAllTripsView() && !editingExpense));
+
+      if (editingExpense) {
+        titleEl.textContent = 'Edit Expense';
+        editInput.value = editingExpense.id;
+        deleteBtn.classList.remove('hidden');
+        document.getElementById('expense-desc').value = editingExpense.description || '';
+        document.getElementById('expense-amount').value = editingExpense.amount;
+        document.getElementById('expense-currency').value = editingExpense.currency;
+        document.getElementById('expense-date').value = editingExpense.date || todayISO();
+        modalCategory = editingExpense.category || 'food';
+        modalSplitMode = editingExpense.splitMode || 'equal';
+        modalCheckedMembers = new Set(editingExpense.splitAmong || targetTrip.members.map((m) => m.id));
+        modalExactAmounts = { ...(editingExpense.exactAmounts || {}) };
+        populatePaidByOptions(targetTrip, editingExpense.paidBy);
+      } else {
+        titleEl.textContent = 'Add Expense';
+        editInput.value = '';
+        deleteBtn.classList.add('hidden');
+        document.getElementById('expense-desc').value = '';
+        document.getElementById('expense-amount').value = '';
+        document.getElementById('expense-currency').value = targetTrip.defaultCurrency || state.baseCurrency;
+        document.getElementById('expense-date').value = defaultDate || todayISO();
+        modalCategory = 'food';
+        modalSplitMode = 'equal';
+        modalCheckedMembers = new Set(targetTrip.members.map((m) => m.id));
+        modalExactAmounts = {};
+        populatePaidByOptions(targetTrip, findActiveUserIdInTrip(targetTrip));
+      }
+
+      renderCategoryPicker();
+      updateSplitModeButtons();
+      renderSplitMembersList();
+      updateExpenseLiveCalculations();
+
+      document.getElementById('expense-modal').classList.remove('hidden');
+      syncBodyScrollLock();
+      refreshIcons();
+    }
+
+    function closeExpenseModal() {
+      document.getElementById('expense-modal').classList.add('hidden');
+      syncBodyScrollLock();
+    }
+
+    function handleExpenseTripChange(newTripId) {
+      const trip = getTripById(newTripId);
+      if (!trip) return;
+      modalTargetTripId = trip.id;
+      document.getElementById('expense-currency').value = trip.defaultCurrency || state.baseCurrency;
+      modalCheckedMembers = new Set(trip.members.map((m) => m.id));
+      modalExactAmounts = {};
+      populatePaidByOptions(trip, findActiveUserIdInTrip(trip));
+      renderSplitMembersList();
+      updateExpenseLiveCalculations();
+    }
+
+    function populatePaidByOptions(trip, selectedId) {
+      const select = document.getElementById('expense-paid-by');
+      select.innerHTML = trip.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+      if (selectedId && trip.members.some((m) => m.id === selectedId)) {
+        select.value = selectedId;
+      }
+    }
+
+    function renderCategoryPicker() {
+      const grid = document.getElementById('expense-category-grid');
+      grid.innerHTML = Object.entries(CATEGORIES).map(([key, cat]) => {
+        const active = modalCategory === key;
+        return `
+          <button type="button" onclick="selectExpenseCategory('${key}')" class="min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-1 border transition ${
+            active
+              ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-sm'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 border-transparent hover:border-slate-300 dark:hover:border-slate-600'
+          }">
+            <i data-lucide="${cat.icon}" class="w-4.5 h-4.5"></i>
+            <span class="text-[9px] font-bold">${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    function selectExpenseCategory(catKey) {
+      modalCategory = catKey;
+      renderCategoryPicker();
+    }
+
+    function handleExpenseCurrencyChange() {
+      renderSplitMembersList();
+      updateExpenseLiveCalculations();
+    }
+
+    function setSplitMode(mode) {
+      modalSplitMode = mode;
+      updateSplitModeButtons();
+      renderSplitMembersList();
+      updateExpenseLiveCalculations();
+    }
+
+    function updateSplitModeButtons() {
+      const eqBtn = document.getElementById('expense-split-equal-btn');
+      const exBtn = document.getElementById('expense-split-exact-btn');
+      const activeCls = 'min-h-[38px] rounded-lg text-xs font-extrabold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition';
+      const idleCls = 'min-h-[38px] rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition';
+      eqBtn.className = modalSplitMode === 'equal' ? activeCls : idleCls;
+      exBtn.className = modalSplitMode === 'exact' ? activeCls : idleCls;
+    }
+
+    function renderSplitMembersList() {
+      const trip = getTripById(modalTargetTripId);
+      if (!trip) return;
+      const container = document.getElementById('expense-split-members');
+      const sym = getCurrency(document.getElementById('expense-currency').value).symbol;
+
+      container.innerHTML = trip.members.map((m) => {
+        const isChecked = modalCheckedMembers.has(m.id);
+        const exactVal = modalExactAmounts[m.id] !== undefined && modalExactAmounts[m.id] !== null ? modalExactAmounts[m.id] : '';
+
+        return `
+          <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border transition ${
+            isChecked
+              ? 'bg-white dark:bg-slate-900 border-emerald-500/40'
+              : 'bg-slate-200/40 dark:bg-slate-900/40 border-transparent opacity-60'
+          }">
+            <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer select-none min-h-[36px]">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSplitMember('${m.id}')" class="w-5 h-5 rounded accent-emerald-500 shrink-0" />
+              <span class="text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(m.name)}</span>
+            </label>
+            ${modalSplitMode === 'equal' ? `
+              <span id="equal-share-${m.id}" class="text-xs font-extrabold tabular-nums shrink-0 ${isChecked ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">—</span>
+            ` : `
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-xs font-bold text-slate-400">${sym}</span>
+                <input type="number" step="0.01" min="0" inputmode="decimal" ${!isChecked ? 'disabled' : ''} value="${exactVal}" oninput="updateExactAmount('${m.id}', this.value)" placeholder="0.00" class="w-24 min-h-[40px] px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-right tabular-nums text-slate-900 dark:text-white disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleSplitMember(memberId) {
+      if (modalCheckedMembers.has(memberId)) modalCheckedMembers.delete(memberId);
+      else modalCheckedMembers.add(memberId);
+      renderSplitMembersList();
+      updateExpenseLiveCalculations();
+    }
+
+    function quickSelectSplitMembers(which) {
+      const trip = getTripById(modalTargetTripId);
+      if (!trip) return;
+      if (which === 'all') {
+        modalCheckedMembers = new Set(trip.members.map((m) => m.id));
+      } else {
+        const meId = findActiveUserIdInTrip(trip);
+        modalCheckedMembers = new Set(meId ? [meId] : []);
+      }
+      renderSplitMembersList();
+      updateExpenseLiveCalculations();
+    }
+
+    function updateExactAmount(memberId, val) {
+      modalExactAmounts[memberId] = val === '' ? '' : Number(val);
+      updateExpenseLiveCalculations();
+    }
+
+    function applyTaxOrTip(percent) {
+      const input = document.getElementById('expense-amount');
+      const cur = Number(input.value) || 0;
+      if (cur <= 0) return;
+      const decimals = getCurrency(document.getElementById('expense-currency').value).decimals;
+      const updated = cur * (1 + percent / 100);
+      input.value = decimals === 0 ? Math.round(updated) : updated.toFixed(2);
+      updateExpenseLiveCalculations();
+    }
+
+    function updateExpenseLiveCalculations() {
+      const amount = Number(document.getElementById('expense-amount').value) || 0;
+      const curr = document.getElementById('expense-currency').value;
+      const base = state.baseCurrency;
+      const trip = getTripById(modalTargetTripId);
+      if (!trip) return;
+
+      // Base currency live preview
+      const previewEl = document.getElementById('expense-base-preview');
+      const converted = convertAmount(amount, curr, base);
+      previewEl.textContent = curr === base
+        ? `In base currency (${base})`
+        : `≈ ${formatMoney(converted, base, true)} (CSP rate)`;
+
+      const statusEl = document.getElementById('expense-split-status');
+      const checkedArr = trip.members.filter((m) => modalCheckedMembers.has(m.id)).map((m) => m.id);
+
+      if (modalSplitMode === 'equal') {
+        const shares = computeExpenseShares({ amount, currency: curr, splitMode: 'equal', splitAmong: checkedArr }, trip);
+        trip.members.forEach((m) => {
+          const shareEl = document.getElementById(`equal-share-${m.id}`);
+          if (shareEl) {
+            shareEl.textContent = shares[m.id] !== undefined ? formatMoney(shares[m.id], curr) : '—';
+          }
+        });
+        statusEl.className = 'text-xs font-bold text-slate-600 dark:text-slate-300';
+        statusEl.textContent = checkedArr.length
+          ? `Split ${checkedArr.length} ways${amount > 0 ? ' • ' + formatMoney(amount / checkedArr.length, curr) + '/person' : ''}`
+          : 'Select at least 1 person';
+      } else {
+        const allocated = checkedArr.reduce((sum, id) => sum + (Number(modalExactAmounts[id]) || 0), 0);
+        const remaining = amount - allocated;
+        if (Math.abs(remaining) < 0.015 && amount > 0) {
+          statusEl.className = 'text-xs font-bold text-emerald-600 dark:text-emerald-400';
+          statusEl.textContent = `Perfect! ${formatMoney(allocated, curr)} allocated`;
+        } else if (remaining > 0) {
+          statusEl.className = 'text-xs font-bold text-amber-600 dark:text-amber-400';
+          statusEl.textContent = `Remaining to allocate: ${formatMoney(remaining, curr)}`;
+        } else {
+          statusEl.className = 'text-xs font-bold text-rose-600 dark:text-rose-400';
+          statusEl.textContent = `Over-allocated by ${formatMoney(Math.abs(remaining), curr)}`;
+        }
+      }
+    }
+
+    function saveExpense() {
+      const trip = getTripById(modalTargetTripId);
+      if (!trip) return;
+      const editId = document.getElementById('expense-edit-id').value;
+      const description = document.getElementById('expense-desc').value.trim();
+      const amount = Number(document.getElementById('expense-amount').value);
+      const currency = document.getElementById('expense-currency').value;
+      const date = document.getElementById('expense-date').value || todayISO();
+      const paidBy = document.getElementById('expense-paid-by').value;
+      const splitAmong = trip.members.filter((m) => modalCheckedMembers.has(m.id)).map((m) => m.id);
+
+      if (!description) return showToast('Please enter a description.');
+      if (!Number.isFinite(amount) || amount <= 0) return showToast('Please enter an amount greater than 0.');
+      if (!splitAmong.length) return showToast('Please check at least 1 person to split with.');
+
+      const exactAmounts = {};
+      if (modalSplitMode === 'exact') {
+        let sum = 0;
+        splitAmong.forEach((id) => {
+          const val = Number(modalExactAmounts[id]) || 0;
+          exactAmounts[id] = val;
+          sum += val;
+        });
+        if (Math.abs(amount - sum) > 0.05) {
+          return showToast(`Exact amounts must equal ${formatMoney(amount, currency)}.`);
+        }
+      }
+
+      const payload = {
+        id: editId || `exp-${Date.now()}`,
+        description,
+        amount,
+        currency,
+        date,
+        category: modalCategory,
+        paidBy,
+        splitMode: modalSplitMode,
+        splitAmong,
+        exactAmounts,
+      };
+
+      if (editId) {
+        const idx = trip.expenses.findIndex((e) => e.id === editId);
+        if (idx !== -1) trip.expenses[idx] = payload;
+        showToast('Expense updated');
+      } else {
+        trip.expenses.push(payload);
+        showToast('Expense added');
+      }
+
+      saveState();
+      closeExpenseModal();
+      renderAll();
+    }
+
+    function deleteEditingExpense() {
+      const editId = document.getElementById('expense-edit-id').value;
+      const trip = getTripById(modalTargetTripId);
+      if (!editId || !trip) return;
+      const idx = trip.expenses.findIndex((e) => e.id === editId);
+      if (idx === -1) return;
+      const removed = trip.expenses.splice(idx, 1)[0];
+      saveState();
+      closeExpenseModal();
+      renderAll();
+      showToast(`Deleted "${removed.description}"`, () => {
+        trip.expenses.splice(idx, 0, removed);
+        saveState();
+        renderAll();
+      });
+    }
+
+    // =========================================================================
+    // 10. EXCHANGE RATES, MEMBERS, BACKUP & RESET ACTIONS
+    // =========================================================================
+    function openRatesModal() {
+      document.getElementById('rate-ntd').value = state.rates.NTD;
+      document.getElementById('rate-rmb').value = state.rates.RMB;
+      document.getElementById('rate-jpy').value = state.rates.JPY;
+      document.getElementById('rate-sync-status').textContent = state.ratesUpdatedAt
+        ? `Last synced ${formatShortTime(state.ratesUpdatedAt)}`
+        : 'Default Chase Sapphire Preferred rates';
+      document.getElementById('rates-modal').classList.remove('hidden');
+      syncBodyScrollLock();
+      refreshIcons();
+    }
+
+    function closeRatesModal() {
+      document.getElementById('rates-modal').classList.add('hidden');
+      syncBodyScrollLock();
+    }
+
+    function resetChaseRates() {
+      document.getElementById('rate-ntd').value = CHASE_DEFAULT_RATES.NTD;
+      document.getElementById('rate-rmb').value = CHASE_DEFAULT_RATES.RMB;
+      document.getElementById('rate-jpy').value = CHASE_DEFAULT_RATES.JPY;
+      document.getElementById('rate-sync-status').textContent = 'Loaded Chase Sapphire defaults — tap Save';
+    }
+
+    async function syncLiveRates() {
+      const btn = document.getElementById('rate-sync-btn');
+      const status = document.getElementById('rate-sync-status');
+      btn.disabled = true;
+      status.textContent = 'Fetching live rates…';
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP error');
+        const data = await res.json();
+        if (data && data.rates) {
+          if (data.rates.TWD) document.getElementById('rate-ntd').value = Number(data.rates.TWD).toFixed(2);
+          if (data.rates.CNY) document.getElementById('rate-rmb').value = Number(data.rates.CNY).toFixed(2);
+          if (data.rates.JPY) document.getElementById('rate-jpy').value = Number(data.rates.JPY).toFixed(2);
+          state.ratesUpdatedAt = new Date().toISOString();
+          status.textContent = 'Synced live! Tap Save Rates to apply.';
+        } else {
+          throw new Error('Malformed payload');
+        }
+      } catch {
+        status.textContent = 'Offline or blocked — keeping saved rates.';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function saveRates() {
+      const ntd = Number(document.getElementById('rate-ntd').value);
+      const rmb = Number(document.getElementById('rate-rmb').value);
+      const jpy = Number(document.getElementById('rate-jpy').value);
+      if (!(ntd > 0 && rmb > 0 && jpy > 0)) {
+        return showToast('All exchange rates must be greater than 0.');
+      }
+      state.rates = { USD: 1, NTD: ntd, RMB: rmb, JPY: jpy };
+      saveState();
+      closeRatesModal();
+      renderAll();
+      showToast('Exchange rates updated');
+    }
+
+    function changeBaseCurrency(code) {
+      if (!CURRENCIES[code]) return;
+      state.baseCurrency = code;
+      saveState();
+      renderAll();
+      showToast(`Base currency set to ${code}`);
+    }
+
+    // Group Member Modal
+    function openMemberModal(memberId = null) {
+      if (isAllTripsView()) {
+        showToast('Switch to a specific city leg first to add or edit members.');
+        return;
+      }
+      const trip = getActiveTrip();
+      const editInput = document.getElementById('member-edit-id');
+      const nameInput = document.getElementById('member-name-input');
+      const titleEl = document.getElementById('member-modal-title');
+
+      if (memberId) {
+        const m = trip.members.find((x) => x.id === memberId);
+        if (!m) return;
+        titleEl.textContent = 'Edit Traveler';
+        editInput.value = m.id;
+        nameInput.value = m.name;
+      } else {
+        titleEl.textContent = 'Add Traveler';
+        editInput.value = '';
+        nameInput.value = '';
+      }
+      document.getElementById('member-modal').classList.remove('hidden');
+      syncBodyScrollLock();
+      setTimeout(() => nameInput.focus(), 50);
+      refreshIcons();
+    }
+
+    function closeMemberModal() {
+      document.getElementById('member-modal').classList.add('hidden');
+      syncBodyScrollLock();
+    }
+
+    function saveMember() {
+      const trip = getActiveTrip();
+      const editId = document.getElementById('member-edit-id').value;
+      const name = document.getElementById('member-name-input').value.trim();
+      if (!name) return showToast('Enter a traveler name.');
+
+      if (editId) {
+        const m = trip.members.find((x) => x.id === editId);
+        if (m) m.name = name;
+        showToast('Traveler updated');
+      } else {
+        trip.members.push({ id: `m-${Date.now()}`, name });
+        showToast(`Added ${name} to ${trip.name}`);
+      }
+      saveState();
+      closeMemberModal();
+      renderAll();
+    }
+
+    function removeMemberFromTrip(memberId) {
+      const trip = getActiveTrip();
+      if (trip.members.length <= 1) return showToast('A trip needs at least 1 traveler.');
+      const used = trip.expenses.some((e) => e.paidBy === memberId || (e.splitAmong || []).includes(memberId));
+      if (used) return showToast('Cannot remove a traveler linked to existing expenses.');
+      const target = trip.members.find((m) => m.id === memberId);
+      if (!target) return;
+      openConfirmModal(
+        `Remove ${target.name}?`,
+        `Remove ${target.name} from "${trip.name}"?`,
+        'Remove',
+        () => {
+          trip.members = trip.members.filter((m) => m.id !== memberId);
+          trip.activeUserId = findActiveUserIdInTrip(trip);
+          saveState();
+          renderAll();
+          showToast(`Removed ${target.name}`);
+        }
+      );
+    }
+
+    // Export / Import JSON
+    function copyJsonBackup() {
+      state.lastBackupAt = new Date().toISOString();
+      saveState();
+      copyTextToClipboard(JSON.stringify(state, null, 2), 'Full JSON backup copied!');
+    }
+
+    function downloadJsonBackup() {
+      state.lastBackupAt = new Date().toISOString();
+      saveState();
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `voyagesplit-backup-${todayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup file downloaded!');
+    }
+
+    function applyImportedJson(rawText) {
+      try {
+        const parsed = normalizeLoadedState(JSON.parse(rawText));
+        if (!parsed) throw new Error('Invalid structure');
+        openConfirmModal(
+          'Import Backup JSON?',
+          `Replace your current ledger with this backup (${parsed.trips.length} trip leg(s))? A recovery snapshot will be saved automatically.`,
+          'Import',
+          () => {
+            saveRecoverySnapshot('Before JSON import');
+            state = parsed;
+            syncCalendarToTripDates();
+            saveState();
+            renderAll();
+            document.getElementById('import-json-textarea').value = '';
+            showToast('Backup imported successfully!');
+          }
+        );
+      } catch {
+        showToast('Invalid JSON backup. Check the text and try again.');
+      }
+    }
+
+    function importJsonFromText() {
+      const text = document.getElementById('import-json-textarea').value.trim();
+      if (!text) return showToast('Paste JSON backup text first.');
+      applyImportedJson(text);
+    }
+
+    function importJsonFromFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => applyImportedJson(String(reader.result || ''));
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // Reset & Clean Start
+    function confirmStartCleanTrip() {
+      openConfirmModal(
+        'Start Clean Real Trip?',
+        'This clears sample cities and expenses into one blank trip while keeping your travelers and Chase Sapphire Preferred rates. A snapshot will be saved automatically.',
+        'Start Fresh',
+        () => {
+          saveRecoverySnapshot('Before starting clean trip');
+          const names = getAllUniqueMemberNames();
+          const members = createMembersFromNames(names, 'm');
+          const me = members.find((m) => isActiveUserName(m.name));
+          state.trips = [{
+            id: `trip-${Date.now()}`,
+            name: 'My Trip',
+            defaultCurrency: 'USD',
+            activeUserId: me ? me.id : members[0].id,
+            members,
+            expenses: [],
+            settlements: [],
+          }];
+          state.activeTripId = state.trips[0].id;
+          syncCalendarToTripDates();
+          saveState();
+          renderAll();
+          switchTab('expenses');
+          showToast('Fresh trip ready! Tap Trips to rename or add city legs.');
+        }
+      );
+    }
+
+    function confirmResetToSample() {
+      openConfirmModal(
+        'Reset to Sample Trips?',
+        'Restore Tokyo & Kyoto, Taipei, and Shanghai sample data? A recovery snapshot of your current data will be saved first.',
+        'Reset',
+        () => {
+          saveRecoverySnapshot('Before sample reset');
+          state = createSampleState();
+          syncCalendarToTripDates();
+          saveState();
+          renderAll();
+          switchTab('expenses');
+          showToast('Sample trips restored');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 11. MODALS, CLIPBOARD, TOASTS, NAVIGATION & THEME
+    // =========================================================================
+    function syncBodyScrollLock() {
+      const modalIds = ['trips-modal', 'expense-modal', 'rates-modal', 'member-modal', 'confirm-modal'];
+      const anyOpen = modalIds.some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      document.body.classList.toggle('modal-open', anyOpen);
+    }
+
+    function openConfirmModal(title, message, okLabel, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const okBtn = document.getElementById('confirm-ok-btn');
+      okBtn.textContent = okLabel || 'Confirm';
+      confirmActionCallback = onConfirm;
+      okBtn.onclick = () => {
+        const cb = confirmActionCallback;
+        closeConfirmModal();
+        if (typeof cb === 'function') cb();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+      syncBodyScrollLock();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmActionCallback = null;
+      syncBodyScrollLock();
+    }
+
+    // Uses execCommand('copy') for universal iFrame & iOS Safari compatibility
+    function copyTextToClipboard(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      showToast(ok ? (successMsg || 'Copied!') : 'Could not copy automatically.');
+    }
+
+    function showToast(message, undoFn = null) {
+      const container = document.getElementById('toast-container');
+      const msgEl = document.getElementById('toast-message');
+      const undoBtn = document.getElementById('toast-undo-btn');
+
+      msgEl.textContent = message;
+      currentUndoFn = undoFn;
+
+      if (undoFn) {
+        undoBtn.classList.remove('hidden');
+        undoBtn.onclick = () => {
+          const fn = currentUndoFn;
+          currentUndoFn = null;
+          container.classList.add('hidden');
+          if (typeof fn === 'function') fn();
+        };
+      } else {
+        undoBtn.classList.add('hidden');
+      }
+
+      container.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        container.classList.add('hidden');
+        currentUndoFn = null;
+      }, undoFn ? 5000 : 2800);
+    }
+
+    function switchTab(tabName) {
+      currentTab = tabName;
+      const tabs = ['expenses', 'calendar', 'balances', 'settings'];
+      tabs.forEach((t) => {
+        const viewEl = document.getElementById(`view-${t}`);
+        const navEl = document.getElementById(`nav-${t}`);
+        const isActive = t === tabName;
+        if (viewEl) viewEl.classList.toggle('hidden', !isActive);
+        if (navEl) {
+          navEl.className = isActive
+            ? 'min-h-[52px] rounded-2xl flex flex-col items-center justify-center gap-1 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 transition'
+            : 'min-h-[52px] rounded-2xl flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition';
+        }
+      });
+
+      if (tabName === 'expenses') renderExpensesView();
+      if (tabName === 'calendar') renderCalendarView();
+      if (tabName === 'balances') renderBalancesView();
+      if (tabName === 'settings') renderSettingsView();
+      refreshIcons();
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+      refreshIcons();
+    }
+
+    function applyTheme() {
+      const htmlEl = document.documentElement;
+      const iconEl = document.getElementById('theme-icon');
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+      if (state.theme === 'dark') {
+        htmlEl.classList.add('dark');
+        if (iconEl) iconEl.setAttribute('data-lucide', 'sun');
+        if (themeMeta) themeMeta.setAttribute('content', '#0f172a');
+      } else {
+        htmlEl.classList.remove('dark');
+        if (iconEl) iconEl.setAttribute('data-lucide', 'moon');
+        if (themeMeta) themeMeta.setAttribute('content', '#f8fafc');
+      }
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      syncCalendarToTripDates();
+      renderAll();
+      switchTab('expenses');
+      hydrateAndVerifyStorage();
+    });
+
+    // Re-run icon render once external Lucide script completes loading
+    window.addEventListener('load', () => {
+      refreshIcons();
+    });
+  </script>
+</body>
+</html>
